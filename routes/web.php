@@ -1,0 +1,80 @@
+<?php
+
+use App\Http\Controllers\Admin\BlackoutDateController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\FaqController;
+use App\Http\Controllers\Admin\NotificationLogController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\RoomBookingController;
+use App\Http\Controllers\Admin\RoomController;
+use App\Http\Controllers\Admin\SatpamUserController;
+use App\Http\Controllers\Admin\TestimonialController;
+use App\Http\Controllers\Admin\VisitScheduleController;
+use App\Http\Controllers\DashboardRedirectController;
+use App\Http\Controllers\Pencatatan\AttendanceController;
+use App\Http\Controllers\PublicCalendarController;
+use App\Http\Controllers\PublicDashboardController;
+use App\Http\Controllers\PublicSubmissionController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Public Routes (Tanpa Login)
+|--------------------------------------------------------------------------
+*/
+Route::get('/', [PublicDashboardController::class, 'index'])->name('public.dashboard');
+Route::get('/kalender/kunjungan', [PublicCalendarController::class, 'visits'])->name('public.calendar.visits');
+Route::get('/kalender/peminjaman', [PublicCalendarController::class, 'bookings'])->name('public.calendar.bookings');
+Route::post('/pengajuan/peminjaman', [PublicSubmissionController::class, 'storeBooking'])->name('public.bookings.store');
+Route::post('/pengajuan/kunjungan', [PublicSubmissionController::class, 'storeVisit'])->name('public.visits.store');
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated Redirect Dashboard
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'active'])->get('/dashboard', DashboardRedirectController::class)->name('dashboard');
+
+/*
+|--------------------------------------------------------------------------
+| Superadmin Panel (/admin/*)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'active', 'role:superadmin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+        Route::resource('rooms', RoomController::class)->except(['show']);
+
+        Route::patch('bookings/{booking}/status', [RoomBookingController::class, 'updateStatus'])->name('bookings.status');
+        Route::resource('bookings', RoomBookingController::class)->except(['show']);
+
+        Route::patch('visits/{visit}/status', [VisitScheduleController::class, 'updateStatus'])->name('visits.status');
+        Route::resource('visits', VisitScheduleController::class)->except(['show']);
+
+        Route::resource('blackout-dates', BlackoutDateController::class)->except(['show']);
+        Route::resource('testimonials', TestimonialController::class)->except(['show']);
+        Route::resource('faqs', FaqController::class)->except(['show']);
+        Route::resource('satpam', SatpamUserController::class)->except(['show']);
+
+        Route::get('notifications', [NotificationLogController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/{notification}/retry', [NotificationLogController::class, 'retry'])->name('notifications.retry');
+
+        Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Pencatatan Lapangan (/pencatatan/*) — Superadmin & Satpam
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'active', 'role:superadmin|satpam'])
+    ->prefix('pencatatan')
+    ->name('pencatatan.')
+    ->group(function () {
+        Route::get('/', [AttendanceController::class, 'index'])->name('index');
+        Route::patch('bookings/{booking}', [AttendanceController::class, 'updateBooking'])->name('bookings.update');
+        Route::patch('visits/{visit}', [AttendanceController::class, 'updateVisit'])->name('visits.update');
+    });

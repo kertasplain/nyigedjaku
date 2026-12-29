@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreVisitScheduleRequest;
+use App\Http\Requests\Admin\UpdateVisitScheduleRequest;
+use App\Http\Requests\Admin\UpdateVisitStatusRequest;
+use App\Models\VisitSchedule;
+use App\Services\VisitScheduleService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class VisitScheduleController extends Controller
+{
+    public function __construct(private readonly VisitScheduleService $visitScheduleService) {}
+
+    public function index(Request $request): View
+    {
+        $visits = VisitSchedule::query()
+            ->with('approver:id,name')
+            ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->query('status')))
+            ->when($request->filled('date'), fn ($q) => $q->whereDate('visit_date', (string) $request->query('date')))
+            ->orderByDesc('visit_date')
+            ->orderBy('start_time')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.visits.index', compact('visits'));
+    }
+
+    public function create(): View
+    {
+        return view('admin.visits.create', [
+            'visit' => new VisitSchedule(['status' => VisitSchedule::STATUS_PENDING]),
+        ]);
+    }
+
+    public function store(StoreVisitScheduleRequest $request): RedirectResponse
+    {
+        $visit = $this->visitScheduleService->create($request->validated(), $request->user());
+
+        return redirect()
+            ->route('admin.visits.index')
+            ->with('success', "Jadwal kunjungan {$visit->visit_code} berhasil dibuat.");
+    }
+
+    public function edit(VisitSchedule $visit): View
+    {
+        return view('admin.visits.edit', compact('visit'));
+    }
+
+    public function update(UpdateVisitScheduleRequest $request, VisitSchedule $visit): RedirectResponse
+    {
+        $this->visitScheduleService->update($visit, $request->validated(), $request->user());
+
+        return redirect()
+            ->route('admin.visits.index')
+            ->with('success', "Jadwal kunjungan {$visit->visit_code} berhasil diperbarui.");
+    }
+
+    public function updateStatus(UpdateVisitStatusRequest $request, VisitSchedule $visit): RedirectResponse
+    {
+        $updated = $this->visitScheduleService->updateStatus(
+            $visit,
+            $request->validated()['status'],
+            $request->user(),
+        );
+
+        return back()->with('success', "Status {$updated->visit_code} diperbarui menjadi {$updated->statusLabel()}.");
+    }
+
+    public function destroy(VisitSchedule $visit): RedirectResponse
+    {
+        $code = $visit->visit_code;
+        $visit->delete();
+
+        return redirect()->route('admin.visits.index')->with('success', "Jadwal kunjungan {$code} berhasil dihapus.");
+    }
+}
