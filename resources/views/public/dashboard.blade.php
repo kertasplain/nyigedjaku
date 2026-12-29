@@ -320,7 +320,7 @@
                 <button type="button" @click="showVisitModal = false" class="text-2xl leading-none text-slate-400 hover:text-slate-600">&times;</button>
             </div>
 
-            <form method="POST" action="{{ route('public.visits.store') }}" class="space-y-3.5">
+            <form method="POST" action="{{ route('public.visits.store') }}" enctype="multipart/form-data" class="space-y-3.5">
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-slate-700">Nama Sekolah / Instansi / Komunitas *</label>
@@ -358,6 +358,11 @@
                     <label class="block text-xs font-semibold text-slate-700">Tujuan / Keperluan Kunjungan *</label>
                     <textarea name="purpose" rows="3" required class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">{{ old('purpose') }}</textarea>
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700">Upload Surat Permohonan (PDF/JPG/PNG, maks. 2 MB) *</label>
+                    <input type="file" name="letter" accept=".pdf,.jpg,.jpeg,.png" required
+                        class="mt-1 block w-full rounded-lg border border-slate-300 bg-white text-xs text-slate-600 file:mr-3 file:rounded-l-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100">
+                </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="showVisitModal = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</button>
                     <button type="submit" class="rounded-lg bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800">Kirim Pengajuan</button>
@@ -374,7 +379,7 @@
                 <button type="button" @click="showBookingModal = false" class="text-2xl leading-none text-slate-400 hover:text-slate-600">&times;</button>
             </div>
 
-            <form method="POST" action="{{ route('public.bookings.store') }}" class="space-y-3.5">
+            <form method="POST" action="{{ route('public.bookings.store') }}" enctype="multipart/form-data" class="space-y-3.5">
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-slate-700">Pilih Ruangan / Gedung *</label>
@@ -420,6 +425,11 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-700">Catatan Kebutuhan Tambahan</label>
                     <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">{{ old('notes') }}</textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700">Upload Surat Permohonan (PDF/JPG/PNG, maks. 2 MB) *</label>
+                    <input type="file" name="letter" accept=".pdf,.jpg,.jpeg,.png" required
+                        class="mt-1 block w-full rounded-lg border border-slate-300 bg-white text-xs text-slate-600 file:mr-3 file:rounded-l-lg file:border-0 file:bg-amber-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-gold-600 hover:file:bg-amber-100">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="showBookingModal = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</button>

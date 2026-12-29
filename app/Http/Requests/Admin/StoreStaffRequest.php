@@ -3,8 +3,9 @@
 namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
-class StoreSatpamRequest extends FormRequest
+class StoreStaffRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -27,6 +28,7 @@ class StoreSatpamRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'role' => ['required', Rule::in(['petugas_lapangan', 'kasubbag_umpeg', 'kabid_perpustakaan'])],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'is_active' => ['boolean'],
         ];

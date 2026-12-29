@@ -28,6 +28,7 @@ class StoreVisitScheduleRequest extends FormRequest
             'estimated_visitors' => ['required', 'integer', 'min:1', 'max:1000'],
             'purpose' => ['required', 'string', 'max:1000'],
             'status' => ['nullable', Rule::in([VisitSchedule::STATUS_PENDING, VisitSchedule::STATUS_APPROVED])],
+            'letter' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
         ];
     }
 }

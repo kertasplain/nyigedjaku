@@ -24,7 +24,7 @@
                 <div class="min-w-0">
                     <p class="truncate text-sm font-bold text-white">DISPUSPA Magelang</p>
                     <p class="truncate text-[11px] text-brand-200">
-                        {{ auth()->user()->hasRole('superadmin') ? 'Superadmin' : 'Petugas Satpam' }}
+                        {{ auth()->user()->roleLabel() }}
                     </p>
                 </div>
             </div>
@@ -57,8 +57,8 @@
                     </a>
 
                     <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sistem</p>
-                    <a href="{{ route('admin.satpam.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.satpam.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
-                        <span>Akun Satpam</span>
+                    <a href="{{ route('admin.petugas.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.petugas.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                        <span>Akun Petugas</span>
                     </a>
                     <a href="{{ route('admin.notifications.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.notifications.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                         <span>Log Notifikasi WA</span>
@@ -68,10 +68,26 @@
                     </a>
                 @endrole
 
+                @role('kasubbag_umpeg')
+                    <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Verifikasi</p>
+                    <a href="{{ route('admin.bookings.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.bookings.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                        <span>Verifikasi Peminjaman</span>
+                    </a>
+                @endrole
+
+                @role('kabid_perpustakaan')
+                    <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Verifikasi</p>
+                    <a href="{{ route('admin.visits.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.visits.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                        <span>Verifikasi Kunjungan</span>
+                    </a>
+                @endrole
+
                 <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Operasional</p>
-                <a href="{{ route('pencatatan.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('pencatatan.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
-                    <span>Pencatatan Lapangan</span>
-                </a>
+                @hasanyrole('superadmin|petugas_lapangan')
+                    <a href="{{ route('pencatatan.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('pencatatan.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                        <span>Pencatatan Lapangan</span>
+                    </a>
+                @endhasanyrole
                 <a href="{{ route('public.dashboard') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-white/10 hover:text-white transition">
                     <span>Halaman Publik &nearr;</span>
                 </a>
@@ -101,7 +117,7 @@
                 <div class="flex items-center gap-3 text-sm">
                     <span class="hidden sm:inline text-slate-600">{{ auth()->user()->name }}</span>
                     <span class="inline-flex items-center rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-600/20">
-                        {{ auth()->user()->hasRole('superadmin') ? 'Superadmin' : 'Satpam' }}
+                        {{ auth()->user()->roleLabel() }}
                     </span>
                 </div>
             </header>

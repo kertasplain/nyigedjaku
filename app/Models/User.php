@@ -70,4 +70,25 @@ class User extends Authenticatable
             'is_active' => 'boolean',
         ];
     }
+
+    public function roleLabel(): string
+    {
+        if ($this->hasRole('superadmin')) {
+            return 'Superadmin';
+        }
+
+        if ($this->hasRole('kasubbag_umpeg')) {
+            return 'Kasubbag Umpeg';
+        }
+
+        if ($this->hasRole('kabid_perpustakaan')) {
+            return 'Kabid Perpustakaan';
+        }
+
+        if ($this->hasRole('petugas_lapangan')) {
+            return 'Petugas Lapangan';
+        }
+
+        return 'Pengguna';
+    }
 }

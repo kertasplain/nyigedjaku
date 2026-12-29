@@ -15,7 +15,18 @@ class RoleAndUserSeeder extends Seeder
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $superadminRole = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
-        $satpamRole = Role::firstOrCreate(['name' => 'satpam', 'guard_name' => 'web']);
+        $kasubbagRole = Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
+        $kabidRole = Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
+        $petugasRole = Role::firstOrCreate(['name' => 'petugas_lapangan', 'guard_name' => 'web']);
+
+        // Migrate any legacy 'satpam' role/users cleanly to 'petugas_lapangan'.
+        $legacySatpamRole = Role::where('name', 'satpam')->where('guard_name', 'web')->first();
+        if ($legacySatpamRole) {
+            User::role('satpam')->get()->each(function (User $user) use ($petugasRole): void {
+                $user->syncRoles([$petugasRole]);
+            });
+            $legacySatpamRole->delete();
+        }
 
         $superadmin = User::firstOrCreate(
             ['email' => 'superadmin@dispuspa.magelangkab.go.id'],
@@ -28,15 +39,55 @@ class RoleAndUserSeeder extends Seeder
         );
         $superadmin->syncRoles([$superadminRole]);
 
-        $satpam = User::firstOrCreate(
-            ['email' => 'satpam@dispuspa.magelangkab.go.id'],
+        $kasubbag = User::firstOrCreate(
+            ['email' => 'kasubbag.umpeg@dispuspa.magelangkab.go.id'],
             [
-                'name' => 'Petugas Satpam DISPUSPA',
+                'name' => 'Kasubbag Umpeg DISPUSPA',
                 'password' => Hash::make('password'),
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]
         );
-        $satpam->syncRoles([$satpamRole]);
+        $kasubbag->syncRoles([$kasubbagRole]);
+
+        $kabid = User::firstOrCreate(
+            ['email' => 'kabid.perpustakaan@dispuspa.magelangkab.go.id'],
+            [
+                'name' => 'Kabid Perpustakaan DISPUSPA',
+                'password' => Hash::make('password'),
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ]
+        );
+        $kabid->syncRoles([$kabidRole]);
+
+        // Migrate legacy satpam default account if present.
+        $legacySatpamUser = User::where('email', 'satpam@dispuspa.magelangkab.go.id')->first();
+        $newPetugasExists = User::where('email', 'petugas.lapangan@dispuspa.magelangkab.go.id')->exists();
+
+        if ($legacySatpamUser && ! $newPetugasExists) {
+            $legacySatpamUser->update([
+                'name' => 'Petugas Lapangan DISPUSPA',
+                'email' => 'petugas.lapangan@dispuspa.magelangkab.go.id',
+                'is_active' => true,
+            ]);
+            $legacySatpamUser->syncRoles([$petugasRole]);
+        } else {
+            if ($legacySatpamUser && $newPetugasExists) {
+                $legacySatpamUser->update(['name' => 'Petugas Lapangan DISPUSPA']);
+                $legacySatpamUser->syncRoles([$petugasRole]);
+            }
+
+            $petugas = User::firstOrCreate(
+                ['email' => 'petugas.lapangan@dispuspa.magelangkab.go.id'],
+                [
+                    'name' => 'Petugas Lapangan DISPUSPA',
+                    'password' => Hash::make('password'),
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]
+            );
+            $petugas->syncRoles([$petugasRole]);
+        }
     }
 }

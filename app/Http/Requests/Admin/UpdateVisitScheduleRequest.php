@@ -25,6 +25,7 @@ class UpdateVisitScheduleRequest extends FormRequest
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'estimated_visitors' => ['required', 'integer', 'min:1', 'max:1000'],
             'purpose' => ['required', 'string', 'max:1000'],
+            'letter' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
         ];
     }
 }

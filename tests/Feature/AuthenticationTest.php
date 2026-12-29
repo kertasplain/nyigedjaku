@@ -10,42 +10,45 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
-    Role::firstOrCreate(['name' => 'satpam', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'petugas_lapangan', 'guard_name' => 'web']);
 });
 
-it('renders the blade login screen', function () {
-    $this->get('/login')->assertOk()->assertSee('Panel Internal DISPUSPA');
+it('renders the blade login screen without satpam wording', function () {
+    $this->get('/login')
+        ->assertOk()
+        ->assertSee('Panel Internal DISPUSPA')
+        ->assertSee('Petugas')
+        ->assertDontSee('Satpam');
 });
 
-it('redirects superadmin to admin dashboard after login', function () {
-    $admin = User::factory()->create(['is_active' => true]);
-    $admin->assignRole('superadmin');
+it('redirects each role to its designated home page after login', function () {
+    $cases = [
+        ['role' => 'superadmin', 'route' => 'admin.dashboard'],
+        ['role' => 'kasubbag_umpeg', 'route' => 'admin.bookings.index'],
+        ['role' => 'kabid_perpustakaan', 'route' => 'admin.visits.index'],
+        ['role' => 'petugas_lapangan', 'route' => 'pencatatan.index'],
+    ];
 
-    $this->post('/login', [
-        'email' => $admin->email,
-        'password' => 'password',
-    ])->assertRedirect('/dashboard');
+    foreach ($cases as $case) {
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole($case['role']);
 
-    $this->assertAuthenticatedAs($admin);
-    $this->get('/dashboard')->assertRedirect(route('admin.dashboard'));
-});
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
 
-it('redirects satpam to pencatatan after login', function () {
-    $satpam = User::factory()->create(['is_active' => true]);
-    $satpam->assignRole('satpam');
-
-    $this->post('/login', [
-        'email' => $satpam->email,
-        'password' => 'password',
-    ])->assertRedirect('/dashboard');
-
-    $this->assertAuthenticatedAs($satpam);
-    $this->get('/dashboard')->assertRedirect(route('pencatatan.index'));
+        $this->assertAuthenticatedAs($user);
+        $this->get('/dashboard')->assertRedirect(route($case['route']));
+        $this->post('/logout');
+    }
 });
 
 it('prevents inactive users from authenticating', function () {
     $inactive = User::factory()->create(['is_active' => false]);
-    $inactive->assignRole('satpam');
+    $inactive->assignRole('petugas_lapangan');
 
     $this->post('/login', [
         'email' => $inactive->email,

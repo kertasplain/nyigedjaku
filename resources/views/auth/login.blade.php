@@ -21,7 +21,7 @@
                 </svg>
             </div>
             <h1 class="text-xl font-bold text-slate-900">Panel Internal DISPUSPA</h1>
-            <p class="mt-1 text-sm text-slate-500">Kabupaten Magelang — Khusus Superadmin &amp; Satpam</p>
+            <p class="mt-1 text-sm text-slate-500">Kabupaten Magelang — Khusus Petugas &amp; Verifikator Internal</p>
         </div>
 
         @if ($errors->any())

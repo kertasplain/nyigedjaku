@@ -26,6 +26,19 @@ class PublicRoomBookingRequest extends FormRequest
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'letter' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'letter.required' => 'Surat permohonan peminjaman gedung wajib diunggah.',
+            'letter.mimes' => 'Surat permohonan harus berformat PDF, JPG, JPEG, atau PNG.',
+            'letter.max' => 'Ukuran file surat permohonan maksimal 2 MB.',
         ];
     }
 }

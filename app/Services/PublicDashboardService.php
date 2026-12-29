@@ -78,13 +78,29 @@ class PublicDashboardService
      */
     public function getTestimonials(): Collection
     {
-        return Cache::remember(self::KEY_TESTIMONIALS, now()->addHour(), function (): Collection {
+        $items = Cache::remember(self::KEY_TESTIMONIALS, now()->addHour(), function (): array {
             return Testimonial::query()
                 ->published()
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->get(['id', 'sender_name', 'institution_name', 'rating', 'message', 'sort_order']);
+                ->get(['id', 'sender_name', 'institution_name', 'rating', 'message', 'sort_order'])
+                ->toArray();
         });
+
+        if (! is_array($items)) {
+            $this->forgetTestimonials();
+
+            $items = Testimonial::query()
+                ->published()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get(['id', 'sender_name', 'institution_name', 'rating', 'message', 'sort_order'])
+                ->toArray();
+
+            Cache::put(self::KEY_TESTIMONIALS, $items, now()->addHour());
+        }
+
+        return Testimonial::hydrate($items);
     }
 
     /**
@@ -92,13 +108,29 @@ class PublicDashboardService
      */
     public function getFaqs(): Collection
     {
-        return Cache::remember(self::KEY_FAQS, now()->addHour(), function (): Collection {
+        $items = Cache::remember(self::KEY_FAQS, now()->addHour(), function (): array {
             return Faq::query()
                 ->published()
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->get(['id', 'question', 'answer', 'sort_order']);
+                ->get(['id', 'question', 'answer', 'sort_order'])
+                ->toArray();
         });
+
+        if (! is_array($items)) {
+            $this->forgetFaqs();
+
+            $items = Faq::query()
+                ->published()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get(['id', 'question', 'answer', 'sort_order'])
+                ->toArray();
+
+            Cache::put(self::KEY_FAQS, $items, now()->addHour());
+        }
+
+        return Faq::hydrate($items);
     }
 
     /**

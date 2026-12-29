@@ -6,7 +6,9 @@ use App\Models\NotificationLog;
 use App\Models\Room;
 use App\Models\RoomBooking;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class RoomBookingService
@@ -20,9 +22,11 @@ class RoomBookingService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(array $data, ?User $actor = null): RoomBooking
+    public function create(array $data, ?User $actor = null, ?UploadedFile $letter = null): RoomBooking
     {
-        $booking = DB::transaction(function () use ($data, $actor): RoomBooking {
+        $letterPath = $letter?->store('letters/bookings', 'local');
+
+        $booking = DB::transaction(function () use ($data, $actor, $letterPath): RoomBooking {
             $roomId = (int) $data['room_id'];
             Room::query()->whereKey($roomId)->lockForUpdate()->first();
 
@@ -48,6 +52,7 @@ class RoomBookingService
                 'end_time' => $endTime,
                 'status' => $status,
                 'notes' => $data['notes'] ?? null,
+                'letter_path' => $letterPath,
                 'approved_by' => ($status === RoomBooking::STATUS_APPROVED && $actor) ? $actor->id : null,
             ]);
         });
@@ -64,9 +69,12 @@ class RoomBookingService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(RoomBooking $booking, array $data, User $actor): RoomBooking
+    public function update(RoomBooking $booking, array $data, User $actor, ?UploadedFile $letter = null): RoomBooking
     {
-        return DB::transaction(function () use ($booking, $data): RoomBooking {
+        $oldLetterPath = $booking->letter_path;
+        $newLetterPath = $letter?->store('letters/bookings', 'local');
+
+        $updated = DB::transaction(function () use ($booking, $data, $newLetterPath): RoomBooking {
             $roomId = (int) $data['room_id'];
             Room::query()->whereKey($roomId)->lockForUpdate()->first();
 
@@ -82,7 +90,7 @@ class RoomBookingService
                 $booking->id
             );
 
-            $booking->update([
+            $payload = [
                 'room_id' => $roomId,
                 'borrower_name' => (string) $data['borrower_name'],
                 'organization' => (string) $data['organization'],
@@ -92,10 +100,32 @@ class RoomBookingService
                 'start_time' => $startTime,
                 'end_time' => $endTime,
                 'notes' => $data['notes'] ?? null,
-            ]);
+            ];
+
+            if ($newLetterPath !== null) {
+                $payload['letter_path'] = $newLetterPath;
+            }
+
+            $booking->update($payload);
 
             return $booking->fresh('room');
         });
+
+        if ($newLetterPath !== null && $oldLetterPath && Storage::disk('local')->exists($oldLetterPath)) {
+            Storage::disk('local')->delete($oldLetterPath);
+        }
+
+        return $updated;
+    }
+
+    public function delete(RoomBooking $booking): void
+    {
+        $letterPath = $booking->letter_path;
+        $booking->delete();
+
+        if ($letterPath && Storage::disk('local')->exists($letterPath)) {
+            Storage::disk('local')->delete($letterPath);
+        }
     }
 
     public function updateStatus(RoomBooking $booking, string $status, User $actor, ?string $notes = null): RoomBooking

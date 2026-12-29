@@ -10,7 +10,9 @@ use App\Models\VisitSchedule;
 use App\Services\VisitScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VisitScheduleController extends Controller
 {
@@ -39,7 +41,11 @@ class VisitScheduleController extends Controller
 
     public function store(StoreVisitScheduleRequest $request): RedirectResponse
     {
-        $visit = $this->visitScheduleService->create($request->validated(), $request->user());
+        $visit = $this->visitScheduleService->create(
+            $request->validated(),
+            $request->user(),
+            $request->file('letter')
+        );
 
         return redirect()
             ->route('admin.visits.index')
@@ -53,7 +59,12 @@ class VisitScheduleController extends Controller
 
     public function update(UpdateVisitScheduleRequest $request, VisitSchedule $visit): RedirectResponse
     {
-        $this->visitScheduleService->update($visit, $request->validated(), $request->user());
+        $this->visitScheduleService->update(
+            $visit,
+            $request->validated(),
+            $request->user(),
+            $request->file('letter')
+        );
 
         return redirect()
             ->route('admin.visits.index')
@@ -71,10 +82,24 @@ class VisitScheduleController extends Controller
         return back()->with('success', "Status {$updated->visit_code} diperbarui menjadi {$updated->statusLabel()}.");
     }
 
+    public function downloadLetter(VisitSchedule $visit): StreamedResponse
+    {
+        abort_unless(
+            $visit->letter_path && Storage::disk('local')->exists($visit->letter_path),
+            404,
+            'File surat permohonan tidak ditemukan.'
+        );
+
+        $extension = pathinfo($visit->letter_path, PATHINFO_EXTENSION);
+        $filename = "surat-kunjungan-{$visit->visit_code}".($extension ? ".{$extension}" : '');
+
+        return Storage::disk('local')->response($visit->letter_path, $filename);
+    }
+
     public function destroy(VisitSchedule $visit): RedirectResponse
     {
         $code = $visit->visit_code;
-        $visit->delete();
+        $this->visitScheduleService->delete($visit);
 
         return redirect()->route('admin.visits.index')->with('success', "Jadwal kunjungan {$code} berhasil dihapus.");
     }

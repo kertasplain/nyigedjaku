@@ -17,19 +17,27 @@ class PublicSubmissionController extends Controller
 
     public function storeBooking(PublicRoomBookingRequest $request): RedirectResponse
     {
-        $booking = $this->roomBookingService->create($request->validated());
+        $booking = $this->roomBookingService->create(
+            $request->validated(),
+            null,
+            $request->file('letter')
+        );
 
         return redirect()
             ->route('public.dashboard', ['tab' => 'bookings'])
-            ->with('success', "Pengajuan peminjaman gedung berhasil dikirim dengan kode {$booking->booking_code}. Silakan tunggu konfirmasi melalui WhatsApp.");
+            ->with('success', "Pengajuan peminjaman gedung berhasil dikirim dengan kode {$booking->booking_code}. Silakan tunggu verifikasi Kasubbag Umpeg melalui WhatsApp.");
     }
 
     public function storeVisit(PublicVisitScheduleRequest $request): RedirectResponse
     {
-        $visit = $this->visitScheduleService->create($request->validated());
+        $visit = $this->visitScheduleService->create(
+            $request->validated(),
+            null,
+            $request->file('letter')
+        );
 
         return redirect()
             ->route('public.dashboard', ['tab' => 'visits'])
-            ->with('success', "Pengajuan kunjungan berhasil dikirim dengan kode {$visit->visit_code}. Silakan tunggu konfirmasi melalui WhatsApp.");
+            ->with('success', "Pengajuan kunjungan berhasil dikirim dengan kode {$visit->visit_code}. Silakan tunggu verifikasi Kabid Perpustakaan melalui WhatsApp.");
     }
 }

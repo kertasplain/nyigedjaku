@@ -25,6 +25,19 @@ class PublicVisitScheduleRequest extends FormRequest
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'estimated_visitors' => ['required', 'integer', 'min:1', 'max:1000'],
             'purpose' => ['required', 'string', 'max:1000'],
+            'letter' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'letter.required' => 'Surat permohonan kunjungan wajib diunggah.',
+            'letter.mimes' => 'Surat permohonan harus berformat PDF, JPG, JPEG, atau PNG.',
+            'letter.max' => 'Ukuran file surat permohonan maksimal 2 MB.',
         ];
     }
 }

@@ -10,7 +10,7 @@ class UpdateVisitStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('superadmin') ?? false;
+        return $this->user()?->hasRole('kabid_perpustakaan') ?? false;
     }
 
     /**

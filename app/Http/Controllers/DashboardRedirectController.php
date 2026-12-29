@@ -15,7 +15,15 @@ class DashboardRedirectController extends Controller
             return redirect()->route('admin.dashboard');
         }
 
-        if ($user?->hasRole('satpam')) {
+        if ($user?->hasRole('kasubbag_umpeg')) {
+            return redirect()->route('admin.bookings.index');
+        }
+
+        if ($user?->hasRole('kabid_perpustakaan')) {
+            return redirect()->route('admin.visits.index');
+        }
+
+        if ($user?->hasRole('petugas_lapangan')) {
             return redirect()->route('pencatatan.index');
         }
 

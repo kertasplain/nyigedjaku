@@ -51,4 +51,16 @@
         <label class="block text-xs font-semibold text-slate-700">Catatan</label>
         <textarea name="notes" rows="3" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">{{ old('notes', $booking->notes) }}</textarea>
     </div>
+    <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-slate-700">Surat Permohonan (PDF/JPG/PNG, maks. 2 MB)</label>
+        <input type="file" name="letter" accept=".pdf,.jpg,.jpeg,.png"
+            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white text-xs text-slate-600 file:mr-3 file:rounded-l-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100">
+        @if ($booking->exists && $booking->letter_path)
+            <p class="mt-1.5 text-xs text-slate-600">
+                Surat saat ini:
+                <a href="{{ route('admin.bookings.letter', $booking) }}" target="_blank" class="font-semibold text-brand-700 hover:underline">Lihat Surat Permohonan &nearr;</a>
+                (unggah file baru jika ingin mengganti)
+            </p>
+        @endif
+    </div>
 </div>

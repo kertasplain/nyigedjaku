@@ -11,7 +11,9 @@ use App\Models\RoomBooking;
 use App\Services\RoomBookingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RoomBookingController extends Controller
 {
@@ -45,7 +47,11 @@ class RoomBookingController extends Controller
 
     public function store(StoreRoomBookingRequest $request): RedirectResponse
     {
-        $booking = $this->roomBookingService->create($request->validated(), $request->user());
+        $booking = $this->roomBookingService->create(
+            $request->validated(),
+            $request->user(),
+            $request->file('letter')
+        );
 
         return redirect()
             ->route('admin.bookings.index')
@@ -62,7 +68,12 @@ class RoomBookingController extends Controller
 
     public function update(UpdateRoomBookingRequest $request, RoomBooking $booking): RedirectResponse
     {
-        $this->roomBookingService->update($booking, $request->validated(), $request->user());
+        $this->roomBookingService->update(
+            $booking,
+            $request->validated(),
+            $request->user(),
+            $request->file('letter')
+        );
 
         return redirect()
             ->route('admin.bookings.index')
@@ -83,10 +94,24 @@ class RoomBookingController extends Controller
         return back()->with('success', "Status {$updated->booking_code} diperbarui menjadi {$updated->statusLabel()}.");
     }
 
+    public function downloadLetter(RoomBooking $booking): StreamedResponse
+    {
+        abort_unless(
+            $booking->letter_path && Storage::disk('local')->exists($booking->letter_path),
+            404,
+            'File surat permohonan tidak ditemukan.'
+        );
+
+        $extension = pathinfo($booking->letter_path, PATHINFO_EXTENSION);
+        $filename = "surat-peminjaman-{$booking->booking_code}".($extension ? ".{$extension}" : '');
+
+        return Storage::disk('local')->response($booking->letter_path, $filename);
+    }
+
     public function destroy(RoomBooking $booking): RedirectResponse
     {
         $code = $booking->booking_code;
-        $booking->delete();
+        $this->roomBookingService->delete($booking);
 
         return redirect()->route('admin.bookings.index')->with('success', "Peminjaman {$code} berhasil dihapus.");
     }

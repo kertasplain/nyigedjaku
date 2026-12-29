@@ -18,10 +18,12 @@ beforeEach(function () {
     Queue::fake();
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
-    Role::firstOrCreate(['name' => 'satpam', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'petugas_lapangan', 'guard_name' => 'web']);
 });
 
-it('allows superadmin to perform CRUD on rooms, blackout dates, testimonials, faqs, and satpam accounts', function () {
+it('allows superadmin to perform CRUD on rooms, blackout dates, testimonials, faqs, and petugas accounts', function () {
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('superadmin');
 
@@ -65,22 +67,33 @@ it('allows superadmin to perform CRUD on rooms, blackout dates, testimonials, fa
     ])->assertRedirect(route('admin.faqs.index'));
     expect(Faq::where('question', 'Bagaimana prosedur?')->exists())->toBeTrue();
 
-    $this->post(route('admin.satpam.store'), [
-        'name' => 'Satpam Malam',
+    $this->post(route('admin.petugas.store'), [
+        'name' => 'Petugas Malam',
         'email' => 'malam@dispuspa.test',
+        'role' => 'petugas_lapangan',
         'password' => 'password123',
         'password_confirmation' => 'password123',
         'is_active' => 1,
-    ])->assertRedirect(route('admin.satpam.index'));
+    ])->assertRedirect(route('admin.petugas.index'));
 
-    $satpam = User::where('email', 'malam@dispuspa.test')->first();
-    expect($satpam)->not->toBeNull();
-    expect($satpam->hasRole('satpam'))->toBeTrue();
+    $petugas = User::where('email', 'malam@dispuspa.test')->first();
+    expect($petugas)->not->toBeNull();
+    expect($petugas->hasRole('petugas_lapangan'))->toBeTrue();
+
+    // Update role to kasubbag_umpeg
+    $this->put(route('admin.petugas.update', $petugas), [
+        'name' => 'Kasubbag Umpeg Baru',
+        'email' => 'malam@dispuspa.test',
+        'role' => 'kasubbag_umpeg',
+        'is_active' => 1,
+    ])->assertRedirect(route('admin.petugas.index'));
+
+    expect($petugas->refresh()->hasRole('kasubbag_umpeg'))->toBeTrue();
 });
 
-it('allows satpam to check-in, check-out, and record actual visitors only on approved schedules', function () {
-    $satpam = User::factory()->create(['is_active' => true]);
-    $satpam->assignRole('satpam');
+it('allows petugas lapangan to check-in, check-out, and record actual visitors only on approved schedules', function () {
+    $petugas = User::factory()->create(['is_active' => true]);
+    $petugas->assignRole('petugas_lapangan');
 
     $today = now()->toDateString();
     $room = Room::factory()->create(['is_active' => true]);
@@ -89,7 +102,7 @@ it('allows satpam to check-in, check-out, and record actual visitors only on app
     $pendingVisit = VisitSchedule::factory()->create(['visit_date' => $today, 'status' => VisitSchedule::STATUS_PENDING]);
     $approvedBooking = RoomBooking::factory()->approved()->create(['room_id' => $room->id, 'booking_date' => $today]);
 
-    $this->actingAs($satpam);
+    $this->actingAs($petugas);
 
     $this->patch(route('pencatatan.visits.update', $approvedVisit), [
         'action' => 'check_in',
@@ -101,7 +114,7 @@ it('allows satpam to check-in, check-out, and record actual visitors only on app
     expect($approvedVisit->checked_in_at)->not->toBeNull();
     expect($approvedVisit->actual_visitors)->toBe(42);
     expect($approvedVisit->security_notes)->toBe('Tiba tepat waktu');
-    expect($approvedVisit->recorded_by)->toBe($satpam->id);
+    expect($approvedVisit->recorded_by)->toBe($petugas->id);
 
     $this->patch(route('pencatatan.visits.update', $pendingVisit), [
         'action' => 'check_in',

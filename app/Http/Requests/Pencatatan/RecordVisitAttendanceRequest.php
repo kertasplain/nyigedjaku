@@ -9,7 +9,7 @@ class RecordVisitAttendanceRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasAnyRole(['superadmin', 'satpam']) ?? false;
+        return $this->user()?->hasAnyRole(['superadmin', 'petugas_lapangan']) ?? false;
     }
 
     /**

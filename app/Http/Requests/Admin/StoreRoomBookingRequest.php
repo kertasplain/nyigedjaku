@@ -29,6 +29,7 @@ class StoreRoomBookingRequest extends FormRequest
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'status' => ['nullable', Rule::in([RoomBooking::STATUS_PENDING, RoomBooking::STATUS_APPROVED])],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'letter' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
         ];
     }
 }

@@ -7,7 +7,7 @@ use App\Http\Controllers\Admin\NotificationLogController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoomBookingController;
 use App\Http\Controllers\Admin\RoomController;
-use App\Http\Controllers\Admin\SatpamUserController;
+use App\Http\Controllers\Admin\StaffUserController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\VisitScheduleController;
 use App\Http\Controllers\DashboardRedirectController;
@@ -37,40 +37,60 @@ Route::middleware(['auth', 'active'])->get('/dashboard', DashboardRedirectContro
 
 /*
 |--------------------------------------------------------------------------
-| Superadmin Panel (/admin/*)
+| Panel Internal (/admin/*)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'active', 'role:superadmin'])
-    ->prefix('admin')
-    ->name('admin.')
-    ->group(function () {
+Route::prefix('admin')->name('admin.')->group(function () {
+    // Daftar & lihat surat peminjaman gedung: Superadmin & Kasubbag Umpeg
+    Route::middleware(['auth', 'active', 'role:superadmin|kasubbag_umpeg'])->group(function () {
+        Route::get('bookings', [RoomBookingController::class, 'index'])->name('bookings.index');
+        Route::get('bookings/{booking}/letter', [RoomBookingController::class, 'downloadLetter'])->name('bookings.letter');
+    });
+
+    // Verifikasi peminjaman gedung: khusus Kasubbag Umpeg
+    Route::middleware(['auth', 'active', 'role:kasubbag_umpeg'])->group(function () {
+        Route::patch('bookings/{booking}/status', [RoomBookingController::class, 'updateStatus'])->name('bookings.status');
+    });
+
+    // Daftar & lihat surat kunjungan: Superadmin & Kabid Perpustakaan
+    Route::middleware(['auth', 'active', 'role:superadmin|kabid_perpustakaan'])->group(function () {
+        Route::get('visits', [VisitScheduleController::class, 'index'])->name('visits.index');
+        Route::get('visits/{visit}/letter', [VisitScheduleController::class, 'downloadLetter'])->name('visits.letter');
+    });
+
+    // Verifikasi jadwal kunjungan: khusus Kabid Perpustakaan
+    Route::middleware(['auth', 'active', 'role:kabid_perpustakaan'])->group(function () {
+        Route::patch('visits/{visit}/status', [VisitScheduleController::class, 'updateStatus'])->name('visits.status');
+    });
+
+    // Pengelolaan master data, CRUD, konten, akun petugas, log WA & laporan: khusus Superadmin
+    Route::middleware(['auth', 'active', 'role:superadmin'])->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
         Route::resource('rooms', RoomController::class)->except(['show']);
-
-        Route::patch('bookings/{booking}/status', [RoomBookingController::class, 'updateStatus'])->name('bookings.status');
-        Route::resource('bookings', RoomBookingController::class)->except(['show']);
-
-        Route::patch('visits/{visit}/status', [VisitScheduleController::class, 'updateStatus'])->name('visits.status');
-        Route::resource('visits', VisitScheduleController::class)->except(['show']);
+        Route::resource('bookings', RoomBookingController::class)->except(['index', 'show']);
+        Route::resource('visits', VisitScheduleController::class)->except(['index', 'show']);
 
         Route::resource('blackout-dates', BlackoutDateController::class)->except(['show']);
         Route::resource('testimonials', TestimonialController::class)->except(['show']);
         Route::resource('faqs', FaqController::class)->except(['show']);
-        Route::resource('satpam', SatpamUserController::class)->except(['show']);
+        Route::resource('petugas', StaffUserController::class)
+            ->parameters(['petugas' => 'petugas'])
+            ->except(['show']);
 
         Route::get('notifications', [NotificationLogController::class, 'index'])->name('notifications.index');
         Route::post('notifications/{notification}/retry', [NotificationLogController::class, 'retry'])->name('notifications.retry');
 
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     });
+});
 
 /*
 |--------------------------------------------------------------------------
-| Pencatatan Lapangan (/pencatatan/*) — Superadmin & Satpam
+| Pencatatan Lapangan (/pencatatan/*) — Superadmin & Petugas Lapangan
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'active', 'role:superadmin|satpam'])
+Route::middleware(['auth', 'active', 'role:superadmin|petugas_lapangan'])
     ->prefix('pencatatan')
     ->name('pencatatan.')
     ->group(function () {

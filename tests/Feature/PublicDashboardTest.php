@@ -8,12 +8,14 @@ use App\Models\RoomBooking;
 use App\Models\Testimonial;
 use App\Models\VisitSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 it('displays public dashboard with stats, rooms, testimonials, and faqs without login', function () {
-    $room = Room::factory()->create(['name' => 'Aula Utama Literasi', 'is_active' => true]);
+    Room::factory()->create(['name' => 'Aula Utama Literasi', 'is_active' => true]);
     Testimonial::factory()->create(['sender_name' => 'Ibu Siti', 'is_published' => true]);
     Testimonial::factory()->create(['sender_name' => 'Draft Rahasia', 'is_published' => false]);
     Faq::factory()->create(['question' => 'Apakah gratis?', 'is_published' => true]);
@@ -22,13 +24,14 @@ it('displays public dashboard with stats, rooms, testimonials, and faqs without 
     $this->get('/')
         ->assertOk()
         ->assertSee('Aula Utama Literasi')
+        ->assertSee('Upload Surat Permohonan')
         ->assertSee('Ibu Siti')
         ->assertDontSee('Draft Rahasia')
         ->assertSee('Apakah gratis?')
         ->assertDontSee('FAQ Draft');
 });
 
-it('returns only approved events and never leaks phone or security notes on public calendars', function () {
+it('returns only approved events and never leaks phone, notes, or letter_path on public calendars', function () {
     $date = now()->addDays(2)->toDateString();
     $room = Room::factory()->create(['code' => 'AUL-01']);
 
@@ -37,7 +40,8 @@ it('returns only approved events and never leaks phone or security notes on publ
         'pic_name' => 'Rahasia PIC',
         'phone' => '6281111111111',
         'visit_date' => $date,
-        'security_notes' => 'Catatan Internal Satpam',
+        'security_notes' => 'Catatan Internal Petugas',
+        'letter_path' => 'letters/visits/rahasia.pdf',
     ]);
 
     VisitSchedule::factory()->create([
@@ -53,6 +57,7 @@ it('returns only approved events and never leaks phone or security notes on publ
         'booking_date' => $date,
         'notes' => 'Catatan Internal Booking',
         'security_notes' => 'Kondisi Kunci',
+        'letter_path' => 'letters/bookings/rahasia.pdf',
     ]);
 
     RoomBooking::factory()->create([
@@ -78,7 +83,8 @@ it('returns only approved events and never leaks phone or security notes on publ
         ->assertDontSee('Sekolah Pending')
         ->assertDontSee('6281111111111')
         ->assertDontSee('Rahasia PIC')
-        ->assertDontSee('Catatan Internal Satpam');
+        ->assertDontSee('Catatan Internal Petugas')
+        ->assertDontSee('letters/visits/rahasia.pdf');
 
     expect($visitJson->json())->toBeArray();
 
@@ -89,14 +95,43 @@ it('returns only approved events and never leaks phone or security notes on publ
         ->assertDontSee('Booking Pending')
         ->assertDontSee('6282222222222')
         ->assertDontSee('Catatan Internal Booking')
-        ->assertDontSee('Kondisi Kunci');
+        ->assertDontSee('Kondisi Kunci')
+        ->assertDontSee('letters/bookings/rahasia.pdf');
 });
 
-it('allows public submission of room bookings and visit schedules with unique codes', function () {
+it('allows public submission with required letter upload stored privately and rejects missing or invalid files', function () {
     Queue::fake();
+    Storage::fake('local');
+
     $room = Room::factory()->create(['is_active' => true]);
     $date = now()->addDays(4)->toDateString();
 
+    // Missing letter should fail validation
+    $this->post(route('public.bookings.store'), [
+        'room_id' => $room->id,
+        'borrower_name' => 'Andi Pratama',
+        'organization' => 'Komunitas Baca Magelang',
+        'phone' => '081234567890',
+        'event_title' => 'Bedah Buku Sejarah',
+        'booking_date' => $date,
+        'start_time' => '09:00',
+        'end_time' => '11:30',
+    ])->assertSessionHasErrors('letter');
+
+    // Invalid file extension should fail validation
+    $this->post(route('public.visits.store'), [
+        'institution_name' => 'SMPN 2 Muntilan',
+        'pic_name' => 'Ibu Rina',
+        'phone' => '085612345678',
+        'visit_date' => $date,
+        'start_time' => '08:30',
+        'end_time' => '10:30',
+        'estimated_visitors' => 45,
+        'purpose' => 'Wisata literasi.',
+        'letter' => UploadedFile::fake()->create('script.txt', 10, 'text/plain'),
+    ])->assertSessionHasErrors('letter');
+
+    // Valid PDF for booking
     $this->post(route('public.bookings.store'), [
         'room_id' => $room->id,
         'borrower_name' => 'Andi Pratama',
@@ -107,13 +142,17 @@ it('allows public submission of room bookings and visit schedules with unique co
         'start_time' => '09:00',
         'end_time' => '11:30',
         'notes' => 'Butuh proyektor.',
+        'letter' => UploadedFile::fake()->create('surat-booking.pdf', 120, 'application/pdf'),
     ])->assertRedirect(route('public.dashboard', ['tab' => 'bookings']));
 
     $booking = RoomBooking::first();
     expect($booking)->not->toBeNull();
     expect($booking->booking_code)->toStartWith('BK-');
     expect($booking->status)->toBe(RoomBooking::STATUS_PENDING);
+    expect($booking->letter_path)->toStartWith('letters/bookings/');
+    Storage::disk('local')->assertExists($booking->letter_path);
 
+    // Valid JPG for visit
     $this->post(route('public.visits.store'), [
         'institution_name' => 'SMPN 2 Muntilan',
         'pic_name' => 'Ibu Rina',
@@ -123,12 +162,15 @@ it('allows public submission of room bookings and visit schedules with unique co
         'end_time' => '10:30',
         'estimated_visitors' => 45,
         'purpose' => 'Wisata literasi.',
+        'letter' => UploadedFile::fake()->image('surat-kunjungan.jpg'),
     ])->assertRedirect(route('public.dashboard', ['tab' => 'visits']));
 
     $visit = VisitSchedule::first();
     expect($visit)->not->toBeNull();
     expect($visit->visit_code)->toStartWith('KJ-');
     expect($visit->status)->toBe(VisitSchedule::STATUS_PENDING);
+    expect($visit->letter_path)->toStartWith('letters/visits/');
+    Storage::disk('local')->assertExists($visit->letter_path);
 
     Queue::assertPushed(SendWhatsAppNotificationJob::class, 2);
 });

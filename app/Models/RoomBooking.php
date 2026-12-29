@@ -41,6 +41,7 @@ class RoomBooking extends Model
         'end_time',
         'status',
         'notes',
+        'letter_path',
         'checked_in_at',
         'checked_out_at',
         'security_notes',

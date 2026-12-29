@@ -5,7 +5,7 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class UpdateSatpamRequest extends FormRequest
+class UpdateStaffRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -25,11 +25,12 @@ class UpdateSatpamRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->route('satpam')?->id ?? $this->route('satpam');
+        $userId = $this->route('petugas')?->id ?? $this->route('petugas');
 
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+            'role' => ['required', Rule::in(['petugas_lapangan', 'kasubbag_umpeg', 'kabid_perpustakaan'])],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'is_active' => ['boolean'],
         ];

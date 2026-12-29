@@ -40,6 +40,7 @@ class VisitSchedule extends Model
         'estimated_visitors',
         'actual_visitors',
         'purpose',
+        'letter_path',
         'status',
         'checked_in_at',
         'checked_out_at',

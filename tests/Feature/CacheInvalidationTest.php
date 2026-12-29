@@ -36,6 +36,11 @@ it('populates and invalidates public redis cache keys via observers', function (
     Faq::factory()->create();
     expect(Cache::has(PublicDashboardService::KEY_FAQS))->toBeFalse();
 
+    $service->getTestimonials();
+    $service->getFaqs();
+    expect(Cache::get(PublicDashboardService::KEY_TESTIMONIALS))->toBeArray();
+    expect(Cache::get(PublicDashboardService::KEY_FAQS))->toBeArray();
+
     VisitSchedule::factory()->approved()->create(['visit_date' => $date->toDateString()]);
     expect(Cache::has(PublicDashboardService::KEY_STATS))->toBeFalse();
     expect(Cache::has(PublicDashboardService::visitCalendarKey($ym)))->toBeFalse();
@@ -51,4 +56,34 @@ it('populates and invalidates public redis cache keys via observers', function (
     BlackoutDate::factory()->create(['date' => $date->toDateString()]);
     expect(Cache::has(PublicDashboardService::visitCalendarKey($ym)))->toBeFalse();
     expect(Cache::has(PublicDashboardService::bookingCalendarKey($ym)))->toBeFalse();
+});
+
+it('hydrates testimonials and faqs safely with serializable_classes disabled', function () {
+    config([
+        'cache.default' => 'file',
+        'cache.serializable_classes' => false,
+    ]);
+    Cache::forgetDriver('file');
+    Cache::store('file')->clear();
+
+    Testimonial::factory()->create(['sender_name' => 'Serial Test', 'is_published' => true]);
+    Faq::factory()->create(['question' => 'Serial FAQ?', 'is_published' => true]);
+
+    $service = app(PublicDashboardService::class);
+
+    // First call populates cache; second call retrieves serialized array from file store
+    $firstTestimonials = $service->getTestimonials();
+    $secondTestimonials = $service->getTestimonials();
+    $firstFaqs = $service->getFaqs();
+    $secondFaqs = $service->getFaqs();
+
+    expect($firstTestimonials)->toHaveCount(1);
+    expect($secondTestimonials)->toHaveCount(1);
+    expect($secondTestimonials->first())->toBeInstanceOf(Testimonial::class);
+    expect($secondTestimonials->first()->sender_name)->toBe('Serial Test');
+
+    expect($firstFaqs)->toHaveCount(1);
+    expect($secondFaqs)->toHaveCount(1);
+    expect($secondFaqs->first())->toBeInstanceOf(Faq::class);
+    expect($secondFaqs->first()->question)->toBe('Serial FAQ?');
 });

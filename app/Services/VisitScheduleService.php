@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\NotificationLog;
 use App\Models\User;
 use App\Models\VisitSchedule;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class VisitScheduleService
@@ -19,9 +21,11 @@ class VisitScheduleService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(array $data, ?User $actor = null): VisitSchedule
+    public function create(array $data, ?User $actor = null, ?UploadedFile $letter = null): VisitSchedule
     {
-        $visit = DB::transaction(function () use ($data, $actor): VisitSchedule {
+        $letterPath = $letter?->store('letters/visits', 'local');
+
+        $visit = DB::transaction(function () use ($data, $actor, $letterPath): VisitSchedule {
             $visitDate = $this->conflictService->normalizeDate((string) $data['visit_date']);
             $startTime = $this->conflictService->normalizeTime((string) $data['start_time']);
             $endTime = $this->conflictService->normalizeTime((string) $data['end_time']);
@@ -42,6 +46,7 @@ class VisitScheduleService
                 'end_time' => $endTime,
                 'estimated_visitors' => (int) $data['estimated_visitors'],
                 'purpose' => (string) $data['purpose'],
+                'letter_path' => $letterPath,
                 'status' => $status,
                 'approved_by' => ($status === VisitSchedule::STATUS_APPROVED && $actor) ? $actor->id : null,
             ]);
@@ -59,16 +64,19 @@ class VisitScheduleService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(VisitSchedule $visit, array $data, User $actor): VisitSchedule
+    public function update(VisitSchedule $visit, array $data, User $actor, ?UploadedFile $letter = null): VisitSchedule
     {
-        return DB::transaction(function () use ($visit, $data): VisitSchedule {
+        $oldLetterPath = $visit->letter_path;
+        $newLetterPath = $letter?->store('letters/visits', 'local');
+
+        $updated = DB::transaction(function () use ($visit, $data, $newLetterPath): VisitSchedule {
             $visitDate = $this->conflictService->normalizeDate((string) $data['visit_date']);
             $startTime = $this->conflictService->normalizeTime((string) $data['start_time']);
             $endTime = $this->conflictService->normalizeTime((string) $data['end_time']);
 
             $this->conflictService->assertVisitDateAvailable($visitDate, $startTime, $endTime);
 
-            $visit->update([
+            $payload = [
                 'institution_name' => (string) $data['institution_name'],
                 'pic_name' => (string) $data['pic_name'],
                 'phone' => $this->whatsAppService->normalizePhone((string) $data['phone']) ?: (string) $data['phone'],
@@ -77,10 +85,32 @@ class VisitScheduleService
                 'end_time' => $endTime,
                 'estimated_visitors' => (int) $data['estimated_visitors'],
                 'purpose' => (string) $data['purpose'],
-            ]);
+            ];
+
+            if ($newLetterPath !== null) {
+                $payload['letter_path'] = $newLetterPath;
+            }
+
+            $visit->update($payload);
 
             return $visit->fresh();
         });
+
+        if ($newLetterPath !== null && $oldLetterPath && Storage::disk('local')->exists($oldLetterPath)) {
+            Storage::disk('local')->delete($oldLetterPath);
+        }
+
+        return $updated;
+    }
+
+    public function delete(VisitSchedule $visit): void
+    {
+        $letterPath = $visit->letter_path;
+        $visit->delete();
+
+        if ($letterPath && Storage::disk('local')->exists($letterPath)) {
+            Storage::disk('local')->delete($letterPath);
+        }
     }
 
     public function updateStatus(VisitSchedule $visit, string $status, User $actor): VisitSchedule

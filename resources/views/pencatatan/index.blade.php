@@ -1,7 +1,7 @@
 @extends('layouts.internal')
 
 @section('title', 'Pencatatan Lapangan')
-@section('header', 'Pencatatan Lapangan (Satpam)')
+@section('header', 'Pencatatan Lapangan (Petugas Lapangan)')
 
 @section('content')
 <div class="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
