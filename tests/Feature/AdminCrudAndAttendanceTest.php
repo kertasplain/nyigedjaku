@@ -70,6 +70,7 @@ it('allows superadmin to perform CRUD on rooms, blackout dates, testimonials, fa
     $this->post(route('admin.petugas.store'), [
         'name' => 'Petugas Malam',
         'email' => 'malam@dispuspa.test',
+        'phone' => '081255556666',
         'role' => 'petugas_lapangan',
         'password' => 'password123',
         'password_confirmation' => 'password123',
@@ -78,17 +79,21 @@ it('allows superadmin to perform CRUD on rooms, blackout dates, testimonials, fa
 
     $petugas = User::where('email', 'malam@dispuspa.test')->first();
     expect($petugas)->not->toBeNull();
+    expect($petugas->phone)->toBe('6281255556666');
     expect($petugas->hasRole('petugas_lapangan'))->toBeTrue();
 
     // Update role to kasubbag_umpeg
     $this->put(route('admin.petugas.update', $petugas), [
         'name' => 'Kasubbag Umpeg Baru',
         'email' => 'malam@dispuspa.test',
+        'phone' => '081277778888',
         'role' => 'kasubbag_umpeg',
         'is_active' => 1,
     ])->assertRedirect(route('admin.petugas.index'));
 
-    expect($petugas->refresh()->hasRole('kasubbag_umpeg'))->toBeTrue();
+    $petugas->refresh();
+    expect($petugas->hasRole('kasubbag_umpeg'))->toBeTrue();
+    expect($petugas->phone)->toBe('6281277778888');
 });
 
 it('allows petugas lapangan to check-in, check-out, and record actual visitors only on approved schedules', function () {

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\NotificationLog;
 use App\Models\Room;
 use App\Models\RoomBooking;
 use App\Models\User;
@@ -58,9 +57,9 @@ class RoomBookingService
         });
 
         if ($booking->status === RoomBooking::STATUS_APPROVED) {
-            $this->whatsAppService->dispatchNotification($booking, NotificationLog::EVENT_APPROVED);
+            $this->whatsAppService->dispatchStatusNotifications($booking, RoomBooking::STATUS_APPROVED);
         } else {
-            $this->whatsAppService->dispatchNotification($booking, NotificationLog::EVENT_SUBMITTED);
+            $this->whatsAppService->dispatchSubmissionNotifications($booking);
         }
 
         return $booking;
@@ -158,15 +157,8 @@ class RoomBookingService
             return $booking->fresh('room');
         });
 
-        $event = match ($status) {
-            RoomBooking::STATUS_APPROVED => NotificationLog::EVENT_APPROVED,
-            RoomBooking::STATUS_REJECTED => NotificationLog::EVENT_REJECTED,
-            RoomBooking::STATUS_CANCELLED => NotificationLog::EVENT_CANCELLED,
-            default => null,
-        };
-
-        if ($event !== null) {
-            $this->whatsAppService->dispatchNotification($updated, $event);
+        if (in_array($status, [RoomBooking::STATUS_APPROVED, RoomBooking::STATUS_REJECTED, RoomBooking::STATUS_CANCELLED], true)) {
+            $this->whatsAppService->dispatchStatusNotifications($updated, $status);
         }
 
         return $updated;

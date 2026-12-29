@@ -16,6 +16,7 @@
                 <tr>
                     <th class="px-4 py-3">Nama Petugas</th>
                     <th class="px-4 py-3">Email Login</th>
+                    <th class="px-4 py-3">No. WhatsApp</th>
                     <th class="px-4 py-3">Peran</th>
                     <th class="px-4 py-3">Status</th>
                     <th class="px-4 py-3 text-right">Aksi</th>
@@ -26,6 +27,7 @@
                     <tr>
                         <td class="px-4 py-3 font-semibold text-slate-900">{{ $user->name }}</td>
                         <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
+                        <td class="px-4 py-3 font-mono text-xs text-slate-600">{{ $user->phone ?: '-' }}</td>
                         <td class="px-4 py-3">
                             <span class="inline-flex rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
                                 {{ $user->roleLabel() }}
@@ -46,7 +48,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">Belum ada akun petugas.</td></tr>
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">Belum ada akun petugas.</td></tr>
                 @endforelse
             </tbody>
         </table>

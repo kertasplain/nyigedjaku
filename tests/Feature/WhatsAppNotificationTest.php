@@ -10,6 +10,9 @@ use App\Services\RoomBookingService;
 use App\Services\VisitScheduleService;
 use App\Services\WhatsAppService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Role;
@@ -18,22 +21,42 @@ use Spatie\Permission\PermissionRegistrar;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    Cache::flush();
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'petugas_lapangan', 'guard_name' => 'web']);
 
     config([
         'services.whatsapp.enabled' => true,
-        'services.whatsapp.api_url' => 'https://wa.test/send',
-        'services.whatsapp.api_token' => 'secret-token',
+        'services.whatsapp.driver' => 'gowa',
+        'services.whatsapp.api_url' => 'http://10.10.10.50:3000',
+        'services.whatsapp.basic_auth_user' => 'admin',
+        'services.whatsapp.basic_auth_pass' => 'secret123',
+        'services.whatsapp.device_id' => '628111222333',
+        'services.whatsapp.api_token' => '',
         'services.whatsapp.admin_phone' => '628999999999',
+        'services.whatsapp.field_officer_phones' => '',
+        'services.whatsapp.min_delay_seconds' => 8,
+        'services.whatsapp.max_delay_seconds' => 15,
+        'services.whatsapp.rate_limit_per_minute' => 5,
     ]);
 });
 
-it('dispatches whatsapp notifications on submit and status transitions', function () {
+it('dispatches staggered whatsapp notifications to admin, PIC, and active petugas lapangan on submit and status transitions', function () {
     Queue::fake();
 
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('superadmin');
+
+    $activeOfficer = User::factory()->create(['is_active' => true, 'phone' => '081411112222']);
+    $activeOfficer->assignRole('petugas_lapangan');
+
+    // Duplicate number as activeOfficer should not receive duplicate message
+    config(['services.whatsapp.field_officer_phones' => '6281411112222, 120363000111222333@g.us']);
+
+    // Inactive officer must be skipped
+    $inactiveOfficer = User::factory()->create(['is_active' => false, 'phone' => '081499998888']);
+    $inactiveOfficer->assignRole('petugas_lapangan');
 
     $room = Room::factory()->create(['is_active' => true]);
     $service = app(RoomBookingService::class);
@@ -49,14 +72,36 @@ it('dispatches whatsapp notifications on submit and status transitions', functio
         'end_time' => '11:00',
     ]);
 
+    // Submission notifies: admin + PIC + active officer + field officer group (4 unique)
     expect(NotificationLog::where('event', NotificationLog::EVENT_SUBMITTED)->where('recipient_phone', '628999999999')->exists())->toBeTrue();
+    expect(NotificationLog::where('event', NotificationLog::EVENT_SUBMITTED_PIC)->where('recipient_phone', '6281234567890')->exists())->toBeTrue();
+    expect(NotificationLog::where('event', NotificationLog::EVENT_SUBMITTED_OFFICER)->where('recipient_phone', '6281411112222')->count())->toBe(1);
+    expect(NotificationLog::where('event', NotificationLog::EVENT_SUBMITTED_OFFICER)->where('recipient_phone', '120363000111222333@g.us')->count())->toBe(1);
+    expect(NotificationLog::where('recipient_phone', '6281499998888')->exists())->toBeFalse();
 
+    // Anti-suspend pacing: consecutive scheduled_at timestamps must be spaced by >= min_delay_seconds (ceil(60/5)=12s)
+    $logs = NotificationLog::orderBy('id')->get();
+    expect($logs)->toHaveCount(4);
+    for ($i = 1; $i < $logs->count(); $i++) {
+        $gap = $logs[$i]->scheduled_at->timestamp - $logs[$i - 1]->scheduled_at->timestamp;
+        expect($gap)->toBeGreaterThanOrEqual(12);
+    }
+
+    // Job middleware enforces single-flight sending via WithoutOverlapping
+    $job = new SendWhatsAppNotificationJob($logs->first()->id);
+    expect($job->middleware()[0])->toBeInstanceOf(WithoutOverlapping::class);
+
+    // Approved notifies PIC + 2 officer recipients (3 logs)
     $service->updateStatus($booking, RoomBooking::STATUS_APPROVED, $admin);
     expect(NotificationLog::where('event', NotificationLog::EVENT_APPROVED)->where('recipient_phone', '6281234567890')->exists())->toBeTrue();
+    expect(NotificationLog::where('event', NotificationLog::EVENT_APPROVED_OFFICER)->count())->toBe(2);
 
+    // Cancelled notifies PIC + 2 officer recipients (3 logs)
     $service->updateStatus($booking, RoomBooking::STATUS_CANCELLED, $admin);
     expect(NotificationLog::where('event', NotificationLog::EVENT_CANCELLED)->exists())->toBeTrue();
+    expect(NotificationLog::where('event', NotificationLog::EVENT_CANCELLED_OFFICER)->count())->toBe(2);
 
+    // Visit submission (4 logs) + rejected (PIC only = 1 log)
     $visitService = app(VisitScheduleService::class);
     $visit = $visitService->create([
         'institution_name' => 'SDN 1 Mungkid',
@@ -70,35 +115,154 @@ it('dispatches whatsapp notifications on submit and status transitions', functio
     ]);
     $visitService->updateStatus($visit, VisitSchedule::STATUS_REJECTED, $admin);
     expect(NotificationLog::where('event', NotificationLog::EVENT_REJECTED)->where('recipient_phone', '6281355556666')->exists())->toBeTrue();
+    expect(NotificationLog::where('notifiable_type', VisitSchedule::class)->where('event', NotificationLog::EVENT_CANCELLED_OFFICER)->exists())->toBeFalse();
 
-    Queue::assertPushed(SendWhatsAppNotificationJob::class, 5);
+    // Total: 4 + 3 + 3 + 4 + 1 = 15 queued jobs
+    Queue::assertPushed(SendWhatsAppNotificationJob::class, 15);
 });
 
-it('sends whatsapp payload via HTTP client and marks log as sent', function () {
+it('sends GOWA payload with Basic Auth, X-Device-Id, personal JID, and group JID', function () {
     Http::fake([
-        'https://wa.test/send' => Http::response(['ok' => true], 200),
+        'http://10.10.10.50:3000/send/message' => Http::response([
+            'code' => 'SUCCESS',
+            'message' => 'Success send message',
+            'results' => ['message_id' => '3EB0TEST'],
+        ], 200),
     ]);
 
     $booking = RoomBooking::factory()->approved()->create([
         'phone' => '6281234567890',
     ]);
 
+    $personalLog = NotificationLog::query()->create([
+        'notifiable_type' => RoomBooking::class,
+        'notifiable_id' => $booking->id,
+        'recipient_phone' => '6281234567890',
+        'event' => NotificationLog::EVENT_APPROVED,
+        'message' => 'Pesan uji personal',
+        'status' => NotificationLog::STATUS_PENDING,
+    ]);
+
+    (new SendWhatsAppNotificationJob($personalLog->id))->handle(app(WhatsAppService::class));
+
+    $personalLog->refresh();
+    expect($personalLog->status)->toBe(NotificationLog::STATUS_SENT);
+    expect($personalLog->sent_at)->not->toBeNull();
+
+    $expectedAuth = 'Basic '.base64_encode('admin:secret123');
+    Http::assertSent(fn (Request $request) => $request->url() === 'http://10.10.10.50:3000/send/message'
+        && $request->hasHeader('Authorization', $expectedAuth)
+        && $request->hasHeader('X-Device-Id', '628111222333')
+        && $request['phone'] === '6281234567890@s.whatsapp.net'
+        && $request['message'] === 'Pesan uji personal'
+    );
+
+    // Group JID preserved cleanly without appending @s.whatsapp.net
+    $groupLog = NotificationLog::query()->create([
+        'notifiable_type' => RoomBooking::class,
+        'notifiable_id' => $booking->id,
+        'recipient_phone' => app(WhatsAppService::class)->normalizePhone('120363024512399999@g.us'),
+        'event' => NotificationLog::EVENT_SUBMITTED,
+        'message' => 'Pesan uji grup',
+        'status' => NotificationLog::STATUS_PENDING,
+    ]);
+
+    (new SendWhatsAppNotificationJob($groupLog->id))->handle(app(WhatsAppService::class));
+
+    $groupLog->refresh();
+    expect($groupLog->status)->toBe(NotificationLog::STATUS_SENT);
+    Http::assertSent(fn (Request $request) => $request['phone'] === '120363024512399999@g.us');
+});
+
+it('marks GOWA log as failed when response code is not SUCCESS', function () {
+    Http::fake([
+        'http://10.10.10.50:3000/send/message' => Http::response([
+            'code' => 'ERROR',
+            'message' => 'Device disconnected',
+        ], 200),
+    ]);
+
+    $booking = RoomBooking::factory()->approved()->create();
     $log = NotificationLog::query()->create([
         'notifiable_type' => RoomBooking::class,
         'notifiable_id' => $booking->id,
         'recipient_phone' => '6281234567890',
         'event' => NotificationLog::EVENT_APPROVED,
-        'message' => 'Pesan uji',
+        'message' => 'Pesan uji gagal',
         'status' => NotificationLog::STATUS_PENDING,
     ]);
 
     (new SendWhatsAppNotificationJob($log->id))->handle(app(WhatsAppService::class));
 
     $log->refresh();
-    expect($log->status)->toBe(NotificationLog::STATUS_SENT);
-    expect($log->sent_at)->not->toBeNull();
+    expect($log->status)->toBe(NotificationLog::STATUS_FAILED);
+    expect($log->response_body)->toContain('Device disconnected');
+});
 
-    Http::assertSent(fn ($request) => $request->url() === 'https://wa.test/send' && $request['target'] === '6281234567890');
+it('supports legacy generic Bearer token driver when configured', function () {
+    config([
+        'services.whatsapp.driver' => 'generic',
+        'services.whatsapp.api_url' => 'https://wa.test/send',
+        'services.whatsapp.api_token' => 'bearer-token',
+    ]);
+
+    Http::fake([
+        'https://wa.test/send' => Http::response(['ok' => true], 200),
+    ]);
+
+    $booking = RoomBooking::factory()->approved()->create(['phone' => '6281234567890']);
+    $log = NotificationLog::query()->create([
+        'notifiable_type' => RoomBooking::class,
+        'notifiable_id' => $booking->id,
+        'recipient_phone' => '6281234567890',
+        'event' => NotificationLog::EVENT_APPROVED,
+        'message' => 'Pesan generic',
+        'status' => NotificationLog::STATUS_PENDING,
+    ]);
+
+    (new SendWhatsAppNotificationJob($log->id))->handle(app(WhatsAppService::class));
+
+    expect($log->refresh()->status)->toBe(NotificationLog::STATUS_SENT);
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://wa.test/send'
+        && $request->hasHeader('Authorization', 'Bearer bearer-token')
+        && $request['target'] === '6281234567890'
+    );
+});
+
+it('allows only superadmin to send a GOWA test message from the notifications panel', function () {
+    Http::fake([
+        'http://10.10.10.50:3000/send/message' => Http::response([
+            'code' => 'SUCCESS',
+            'message' => 'Success send message',
+        ], 200),
+    ]);
+
+    $petugas = User::factory()->create(['is_active' => true]);
+    $petugas->assignRole('petugas_lapangan');
+
+    $this->actingAs($petugas)
+        ->post(route('admin.notifications.test'), ['phone' => '081234567890'])
+        ->assertForbidden();
+
+    $admin = User::factory()->create(['is_active' => true]);
+    $admin->assignRole('superadmin');
+
+    $this->actingAs($admin)
+        ->get(route('admin.notifications.index'))
+        ->assertOk()
+        ->assertSee('GOWA')
+        ->assertSee('http://10.10.10.50:3000/send/message')
+        ->assertDontSee('secret123');
+
+    $this->actingAs($admin)
+        ->post(route('admin.notifications.test'), [
+            'phone' => '081234567890',
+            'message' => 'Tes dari panel admin',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(NotificationLog::where('event', NotificationLog::EVENT_TEST)->where('status', NotificationLog::STATUS_SENT)->exists())->toBeTrue();
 });
 
 it('dispatches H-1 reminders idempotently', function () {

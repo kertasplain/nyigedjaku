@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\NotificationLog;
 use App\Models\User;
 use App\Models\VisitSchedule;
 use Illuminate\Http\UploadedFile;
@@ -53,9 +52,9 @@ class VisitScheduleService
         });
 
         if ($visit->status === VisitSchedule::STATUS_APPROVED) {
-            $this->whatsAppService->dispatchNotification($visit, NotificationLog::EVENT_APPROVED);
+            $this->whatsAppService->dispatchStatusNotifications($visit, VisitSchedule::STATUS_APPROVED);
         } else {
-            $this->whatsAppService->dispatchNotification($visit, NotificationLog::EVENT_SUBMITTED);
+            $this->whatsAppService->dispatchSubmissionNotifications($visit);
         }
 
         return $visit;
@@ -135,15 +134,8 @@ class VisitScheduleService
             return $visit->fresh();
         });
 
-        $event = match ($status) {
-            VisitSchedule::STATUS_APPROVED => NotificationLog::EVENT_APPROVED,
-            VisitSchedule::STATUS_REJECTED => NotificationLog::EVENT_REJECTED,
-            VisitSchedule::STATUS_CANCELLED => NotificationLog::EVENT_CANCELLED,
-            default => null,
-        };
-
-        if ($event !== null) {
-            $this->whatsAppService->dispatchNotification($updated, $event);
+        if (in_array($status, [VisitSchedule::STATUS_APPROVED, VisitSchedule::STATUS_REJECTED, VisitSchedule::STATUS_CANCELLED], true)) {
+            $this->whatsAppService->dispatchStatusNotifications($updated, $status);
         }
 
         return $updated;

@@ -84,6 +84,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             ->except(['show']);
 
         Route::get('notifications', [NotificationLogController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/test', [NotificationLogController::class, 'sendTest'])->name('notifications.test');
         Route::post('notifications/{notification}/retry', [NotificationLogController::class, 'retry'])->name('notifications.retry');
 
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');

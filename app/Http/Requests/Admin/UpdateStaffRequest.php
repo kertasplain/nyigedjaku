@@ -30,6 +30,7 @@ class UpdateStaffRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+            'phone' => ['nullable', 'string', 'max:30'],
             'role' => ['required', Rule::in(['petugas_lapangan', 'kasubbag_umpeg', 'kabid_perpustakaan'])],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'is_active' => ['boolean'],

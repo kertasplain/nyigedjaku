@@ -37,10 +37,18 @@ return [
 
     'whatsapp' => [
         'enabled' => filter_var(env('WA_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'driver' => env('WA_DRIVER', 'gowa'),
         'api_url' => env('WA_API_URL'),
+        'basic_auth_user' => env('WA_BASIC_AUTH_USER'),
+        'basic_auth_pass' => env('WA_BASIC_AUTH_PASS'),
+        'device_id' => env('WA_DEVICE_ID'),
         'api_token' => env('WA_API_TOKEN'),
         'admin_phone' => env('WA_ADMIN_PHONE'),
-        'timeout' => (int) env('WA_TIMEOUT', 10),
+        'field_officer_phones' => env('WA_FIELD_OFFICER_PHONES'),
+        'min_delay_seconds' => (int) env('WA_MIN_DELAY_SECONDS', 8),
+        'max_delay_seconds' => (int) env('WA_MAX_DELAY_SECONDS', 15),
+        'rate_limit_per_minute' => (int) env('WA_RATE_LIMIT_PER_MINUTE', 5),
+        'timeout' => (int) env('WA_TIMEOUT', 15),
     ],
 
 ];

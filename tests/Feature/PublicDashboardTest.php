@@ -104,6 +104,10 @@ it('returns only approved events and never leaks phone, notes, or letter_path on
 it('allows public submission with required letter upload stored privately and rejects missing or invalid files', function () {
     Queue::fake();
     Storage::fake('local');
+    config([
+        'services.whatsapp.admin_phone' => '628999999999',
+        'services.whatsapp.field_officer_phones' => '',
+    ]);
 
     $room = Room::factory()->create(['is_active' => true]);
     $date = now()->addDays(4)->toDateString();
@@ -174,7 +178,8 @@ it('allows public submission with required letter upload stored privately and re
     expect($visit->letter_path)->toStartWith('letters/visits/');
     Storage::disk('local')->assertExists($visit->letter_path);
 
-    Queue::assertPushed(SendWhatsAppNotificationJob::class, 2);
+    // 2 submissions x (Admin + PIC) = 4 queued jobs when no field officers have phones configured
+    Queue::assertPushed(SendWhatsAppNotificationJob::class, 4);
 });
 
 it('normalizes HH:MM:SS time inputs and surfaces new pending submissions at the top of admin dashboards', function () {

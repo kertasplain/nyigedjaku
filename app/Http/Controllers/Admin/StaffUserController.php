@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStaffRequest;
 use App\Http\Requests\Admin\UpdateStaffRequest;
 use App\Models\User;
+use App\Services\WhatsAppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
@@ -44,13 +45,15 @@ class StaffUserController extends Controller
         ]);
     }
 
-    public function store(StoreStaffRequest $request): RedirectResponse
+    public function store(StoreStaffRequest $request, WhatsAppService $whatsAppService): RedirectResponse
     {
         $validated = $request->validated();
+        $phone = $whatsAppService->normalizePhone($validated['phone'] ?? null);
 
         $user = User::query()->create([
             'name' => $validated['name'],
             'email' => $validated['email'],
+            'phone' => $phone !== '' ? $phone : null,
             'password' => Hash::make($validated['password']),
             'is_active' => $validated['is_active'],
             'email_verified_at' => now(),
@@ -75,14 +78,16 @@ class StaffUserController extends Controller
         ]);
     }
 
-    public function update(UpdateStaffRequest $request, User $petugas): RedirectResponse
+    public function update(UpdateStaffRequest $request, User $petugas, WhatsAppService $whatsAppService): RedirectResponse
     {
         abort_unless($petugas->hasAnyRole(array_keys(self::ROLE_OPTIONS)), 404);
 
         $validated = $request->validated();
+        $phone = $whatsAppService->normalizePhone($validated['phone'] ?? null);
         $payload = [
             'name' => $validated['name'],
             'email' => $validated['email'],
+            'phone' => $phone !== '' ? $phone : null,
             'is_active' => $validated['is_active'],
         ];
 
