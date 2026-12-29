@@ -230,8 +230,10 @@ class PublicDashboardService
                 ->whereIn('scope', [BlackoutDate::SCOPE_ALL, BlackoutDate::SCOPE_VISIT])
                 ->get(['id', 'date', 'reason', 'scope']);
 
+            $blackoutDates = [];
             foreach ($blackouts as $blackout) {
                 $date = $blackout->date->toDateString();
+                $blackoutDates[$date] = true;
                 $events[] = [
                     'id' => 'blackout-visit-'.$blackout->id,
                     'title' => 'TUTUP: '.$blackout->reason,
@@ -245,6 +247,27 @@ class PublicDashboardService
                         'date' => $date,
                         'reason' => $blackout->reason,
                         'scope' => $blackout->scopeLabel(),
+                    ],
+                ];
+            }
+
+            foreach (app(IndonesianHolidayService::class)->getHolidaysForMonth($yearMonth) as $holiday) {
+                if (isset($blackoutDates[$holiday['date']])) {
+                    continue;
+                }
+                $events[] = [
+                    'id' => 'holiday-visit-'.$holiday['date'],
+                    'title' => 'LIBUR NASIONAL: '.$holiday['name'],
+                    'start' => $holiday['date'],
+                    'allDay' => true,
+                    'backgroundColor' => '#be123c',
+                    'borderColor' => '#9f1239',
+                    'textColor' => '#ffffff',
+                    'extendedProps' => [
+                        'type' => 'holiday',
+                        'date' => $holiday['date'],
+                        'reason' => $holiday['name'],
+                        'scope' => 'Hari Libur Nasional Indonesia',
                     ],
                 ];
             }
@@ -317,8 +340,10 @@ class PublicDashboardService
                 ->whereIn('scope', [BlackoutDate::SCOPE_ALL, BlackoutDate::SCOPE_BOOKING])
                 ->get(['id', 'date', 'reason', 'scope']);
 
+            $blackoutDates = [];
             foreach ($blackouts as $blackout) {
                 $date = $blackout->date->toDateString();
+                $blackoutDates[$date] = true;
                 $events[] = [
                     'id' => 'blackout-booking-'.$blackout->id,
                     'title' => 'TUTUP: '.$blackout->reason,
@@ -332,6 +357,27 @@ class PublicDashboardService
                         'date' => $date,
                         'reason' => $blackout->reason,
                         'scope' => $blackout->scopeLabel(),
+                    ],
+                ];
+            }
+
+            foreach (app(IndonesianHolidayService::class)->getHolidaysForMonth($yearMonth) as $holiday) {
+                if (isset($blackoutDates[$holiday['date']])) {
+                    continue;
+                }
+                $events[] = [
+                    'id' => 'holiday-booking-'.$holiday['date'],
+                    'title' => 'LIBUR NASIONAL: '.$holiday['name'],
+                    'start' => $holiday['date'],
+                    'allDay' => true,
+                    'backgroundColor' => '#be123c',
+                    'borderColor' => '#9f1239',
+                    'textColor' => '#ffffff',
+                    'extendedProps' => [
+                        'type' => 'holiday',
+                        'date' => $holiday['date'],
+                        'reason' => $holiday['name'],
+                        'scope' => 'Hari Libur Nasional Indonesia',
                     ],
                 ];
             }
@@ -430,7 +476,7 @@ class PublicDashboardService
     }
 
     /**
-     * Public non-sensitive feed of active unexecuted room booking & visit submissions (pending/approved, date >= today).
+     * Public non-sensitive feed of room booking & visit submissions grouped into terlaksana / menunggu / tolak.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -449,6 +495,18 @@ class PublicDashboardService
         return $items;
     }
 
+    public static function normalizeMonitoringStatus(?string $status): ?string
+    {
+        $value = mb_strtolower(trim((string) $status));
+
+        return match ($value) {
+            'terlaksana', 'completed', 'done' => 'terlaksana',
+            'menunggu', 'pending', 'approved' => 'menunggu',
+            'tolak', 'ditolak', 'rejected' => 'tolak',
+            default => null,
+        };
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -456,20 +514,19 @@ class PublicDashboardService
     {
         $q = trim((string) $query);
         $type = in_array($type, ['booking', 'visit'], true) ? $type : null;
-        $allowedStatuses = [RoomBooking::STATUS_PENDING, RoomBooking::STATUS_APPROVED];
-        $status = in_array($status, $allowedStatuses, true) ? $status : null;
+        $bucket = self::normalizeMonitoringStatus($status);
 
-        if ($q === '' && $type === null && $status === null) {
+        if ($q === '' && $type === null && $bucket === null) {
             return $this->getMonitoringFeed($limit);
         }
 
-        return $this->queryMonitoring($q !== '' ? $q : null, $type, $status, $limit);
+        return $this->queryMonitoring($q !== '' ? $q : null, $type, $bucket, $limit);
     }
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function queryMonitoring(?string $query, ?string $type, ?string $status, int $limit): array
+    private function queryMonitoring(?string $query, ?string $type, ?string $bucket, int $limit): array
     {
         $items = [];
         $like = $query !== null ? '%'.mb_strtolower($query).'%' : null;
@@ -478,11 +535,27 @@ class PublicDashboardService
         if ($type === null || $type === 'booking') {
             $bookings = RoomBooking::query()
                 ->with('room:id,name,code')
-                ->whereIn('status', [RoomBooking::STATUS_PENDING, RoomBooking::STATUS_APPROVED])
-                ->whereNull('checked_in_at')
-                ->whereNull('checked_out_at')
-                ->whereDate('booking_date', '>=', $today)
-                ->when($status !== null, fn ($q) => $q->where('status', $status))
+                ->whereIn('status', [RoomBooking::STATUS_PENDING, RoomBooking::STATUS_APPROVED, RoomBooking::STATUS_REJECTED])
+                ->when($bucket === 'tolak', fn ($q) => $q->where('status', RoomBooking::STATUS_REJECTED))
+                ->when($bucket === 'terlaksana', function ($q) use ($today): void {
+                    $q->where('status', RoomBooking::STATUS_APPROVED)
+                        ->where(function ($sub) use ($today): void {
+                            $sub->whereNotNull('checked_in_at')
+                                ->orWhereNotNull('checked_out_at')
+                                ->orWhereDate('booking_date', '<', $today);
+                        });
+                })
+                ->when($bucket === 'menunggu', function ($q) use ($today): void {
+                    $q->where(function ($sub) use ($today): void {
+                        $sub->where('status', RoomBooking::STATUS_PENDING)
+                            ->orWhere(function ($approved) use ($today): void {
+                                $approved->where('status', RoomBooking::STATUS_APPROVED)
+                                    ->whereNull('checked_in_at')
+                                    ->whereNull('checked_out_at')
+                                    ->whereDate('booking_date', '>=', $today);
+                            });
+                    });
+                })
                 ->when($like !== null, function ($q) use ($like): void {
                     $q->where(function ($sub) use ($like): void {
                         $sub->whereRaw('LOWER(booking_code) LIKE ?', [$like])
@@ -503,6 +576,7 @@ class PublicDashboardService
                     'start_time',
                     'end_time',
                     'status',
+                    'rejection_reason',
                     'checked_in_at',
                     'checked_out_at',
                     'created_at',
@@ -515,11 +589,27 @@ class PublicDashboardService
 
         if ($type === null || $type === 'visit') {
             $visits = VisitSchedule::query()
-                ->whereIn('status', [VisitSchedule::STATUS_PENDING, VisitSchedule::STATUS_APPROVED])
-                ->whereNull('checked_in_at')
-                ->whereNull('checked_out_at')
-                ->whereDate('visit_date', '>=', $today)
-                ->when($status !== null, fn ($q) => $q->where('status', $status))
+                ->whereIn('status', [VisitSchedule::STATUS_PENDING, VisitSchedule::STATUS_APPROVED, VisitSchedule::STATUS_REJECTED])
+                ->when($bucket === 'tolak', fn ($q) => $q->where('status', VisitSchedule::STATUS_REJECTED))
+                ->when($bucket === 'terlaksana', function ($q) use ($today): void {
+                    $q->where('status', VisitSchedule::STATUS_APPROVED)
+                        ->where(function ($sub) use ($today): void {
+                            $sub->whereNotNull('checked_in_at')
+                                ->orWhereNotNull('checked_out_at')
+                                ->orWhereDate('visit_date', '<', $today);
+                        });
+                })
+                ->when($bucket === 'menunggu', function ($q) use ($today): void {
+                    $q->where(function ($sub) use ($today): void {
+                        $sub->where('status', VisitSchedule::STATUS_PENDING)
+                            ->orWhere(function ($approved) use ($today): void {
+                                $approved->where('status', VisitSchedule::STATUS_APPROVED)
+                                    ->whereNull('checked_in_at')
+                                    ->whereNull('checked_out_at')
+                                    ->whereDate('visit_date', '>=', $today);
+                            });
+                    });
+                })
                 ->when($like !== null, function ($q) use ($like): void {
                     $q->where(function ($sub) use ($like): void {
                         $sub->whereRaw('LOWER(visit_code) LIKE ?', [$like])
@@ -538,6 +628,7 @@ class PublicDashboardService
                     'end_time',
                     'estimated_visitors',
                     'status',
+                    'rejection_reason',
                     'checked_in_at',
                     'checked_out_at',
                     'created_at',
@@ -558,7 +649,11 @@ class PublicDashboardService
      */
     private function formatBookingForMonitoring(RoomBooking $booking): array
     {
-        [$stage, $stageLabel, $step] = $this->resolveStage($booking->status, $booking->checked_in_at !== null, $booking->checked_out_at !== null, 'Kasubbag Umpeg');
+        $isPastDate = $booking->booking_date->toDateString() < now()->toDateString();
+        $checkedIn = $booking->checked_in_at !== null;
+        $checkedOut = $booking->checked_out_at !== null;
+        $bucket = $this->resolveBucket($booking->status, $checkedIn, $checkedOut, $isPastDate);
+        [$stage, $stageLabel, $step] = $this->resolveStage($booking->status, $checkedIn, $checkedOut, 'Kasubbag Umpeg', $isPastDate);
         $roomLabel = $booking->room?->name ?? 'Ruangan DISPUSPA';
 
         return [
@@ -573,9 +668,11 @@ class PublicDashboardService
             'time_range' => substr((string) $booking->start_time, 0, 5).' - '.substr((string) $booking->end_time, 0, 5).' WIB',
             'verifier_label' => 'Kasubbag Umpeg',
             'status' => $booking->status,
-            'status_label' => $booking->statusLabel(),
+            'status_label' => $bucket === 'terlaksana' ? 'Terlaksana' : $booking->statusLabel(),
+            'bucket' => $bucket,
             'stage' => $stage,
             'stage_label' => $stageLabel,
+            'rejection_reason' => $booking->status === RoomBooking::STATUS_REJECTED ? $booking->rejection_reason : null,
             'step' => $step,
             'submitted_at_label' => $booking->created_at?->translatedFormat('d M Y, H:i') ?? '-',
             'sort_timestamp' => ($booking->created_at?->timestamp ?? 0) * 1000 + ($booking->id % 1000),
@@ -587,7 +684,11 @@ class PublicDashboardService
      */
     private function formatVisitForMonitoring(VisitSchedule $visit): array
     {
-        [$stage, $stageLabel, $step] = $this->resolveStage($visit->status, $visit->checked_in_at !== null, $visit->checked_out_at !== null, 'Petugas Layanan');
+        $isPastDate = $visit->visit_date->toDateString() < now()->toDateString();
+        $checkedIn = $visit->checked_in_at !== null;
+        $checkedOut = $visit->checked_out_at !== null;
+        $bucket = $this->resolveBucket($visit->status, $checkedIn, $checkedOut, $isPastDate);
+        [$stage, $stageLabel, $step] = $this->resolveStage($visit->status, $checkedIn, $checkedOut, 'Petugas Layanan', $isPastDate);
 
         return [
             'id' => 'visit-'.$visit->id,
@@ -601,19 +702,34 @@ class PublicDashboardService
             'time_range' => substr((string) $visit->start_time, 0, 5).' - '.substr((string) $visit->end_time, 0, 5).' WIB',
             'verifier_label' => 'Petugas Layanan',
             'status' => $visit->status,
-            'status_label' => $visit->statusLabel(),
+            'status_label' => $bucket === 'terlaksana' ? 'Terlaksana' : $visit->statusLabel(),
+            'bucket' => $bucket,
             'stage' => $stage,
             'stage_label' => $stageLabel,
+            'rejection_reason' => $visit->status === VisitSchedule::STATUS_REJECTED ? $visit->rejection_reason : null,
             'step' => $step,
             'submitted_at_label' => $visit->created_at?->translatedFormat('d M Y, H:i') ?? '-',
             'sort_timestamp' => ($visit->created_at?->timestamp ?? 0) * 1000 + ($visit->id % 1000),
         ];
     }
 
+    private function resolveBucket(string $status, bool $checkedIn, bool $checkedOut, bool $isPastDate): string
+    {
+        if ($status === RoomBooking::STATUS_REJECTED) {
+            return 'tolak';
+        }
+
+        if ($status === RoomBooking::STATUS_APPROVED && ($checkedIn || $checkedOut || $isPastDate)) {
+            return 'terlaksana';
+        }
+
+        return 'menunggu';
+    }
+
     /**
      * @return array{0: string, 1: string, 2: int}
      */
-    private function resolveStage(string $status, bool $checkedIn, bool $checkedOut, string $verifier): array
+    private function resolveStage(string $status, bool $checkedIn, bool $checkedOut, string $verifier, bool $isPastDate = false): array
     {
         if ($status === RoomBooking::STATUS_REJECTED) {
             return ['rejected', "Ditolak oleh {$verifier}", 2];
@@ -624,15 +740,15 @@ class PublicDashboardService
         }
 
         if ($status === RoomBooking::STATUS_APPROVED) {
-            if ($checkedOut) {
-                return ['completed', 'Selesai dilaksanakan', 3];
+            if ($checkedOut || $isPastDate) {
+                return ['completed', 'Terlaksana', 3];
             }
 
             if ($checkedIn) {
-                return ['in_progress', 'Sedang berlangsung (Check-in)', 3];
+                return ['in_progress', 'Sedang berlangsung (Terlaksana)', 3];
             }
 
-            return ['approved', "Disetujui {$verifier} — Siap dilaksanakan", 2];
+            return ['approved', "Disetujui {$verifier} — Menunggu pelaksanaan", 2];
         }
 
         return ['pending', "Menunggu verifikasi {$verifier}", 1];

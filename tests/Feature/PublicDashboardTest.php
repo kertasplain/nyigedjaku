@@ -5,9 +5,11 @@ use App\Models\BlackoutDate;
 use App\Models\Faq;
 use App\Models\Room;
 use App\Models\RoomBooking;
+use App\Models\SubmissionLink;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Models\VisitSchedule;
+use App\Services\SubmissionLinkService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -16,7 +18,19 @@ use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
-it('displays public dashboard with stats and rooms, and serves testimonials and faqs on dedicated pages', function () {
+function makePublicSubmissionLink(string $type): SubmissionLink
+{
+    $role = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    $user = User::factory()->create(['is_active' => true]);
+    $user->assignRole($role);
+
+    return app(SubmissionLinkService::class)->generate([
+        'type' => $type,
+        'expires_in_hours' => 48,
+    ], $user);
+}
+
+it('displays public dashboard with wa.me contact links (without inline forms), and serves testimonials and faqs on dedicated pages', function () {
     Room::factory()->create(['name' => 'Aula Utama Literasi', 'is_active' => true]);
     Testimonial::factory()->create(['sender_name' => 'Ibu Siti', 'is_published' => true]);
     Testimonial::factory()->create(['sender_name' => 'Draft Rahasia', 'is_published' => false]);
@@ -26,7 +40,8 @@ it('displays public dashboard with stats and rooms, and serves testimonials and 
     $this->get('/')
         ->assertOk()
         ->assertSee('Aula Utama Literasi')
-        ->assertSee('Upload Surat Permohonan')
+        ->assertSee('https://wa.me/', false)
+        ->assertDontSee('Upload Surat Permohonan')
         ->assertSee('Pantau Pengajuanmu')
         ->assertSee('dispuspa-theme', false)
         ->assertSee('$store.theme.toggle()', false)
@@ -50,7 +65,7 @@ it('displays public dashboard with stats and rooms, and serves testimonials and 
         ->assertDontSee('FAQ Draft');
 });
 
-it('returns only approved events and never leaks phone, notes, or letter_path on public calendars', function () {
+it('returns approved events, blackout dates, and Indonesian national holidays without leaking PII on public calendars', function () {
     $date = now()->addDays(2)->toDateString();
     $room = Room::factory()->create(['code' => 'AUL-01']);
 
@@ -123,9 +138,15 @@ it('returns only approved events and never leaks phone, notes, or letter_path on
     $bookingEvent = collect($bookingJson->json())->firstWhere('extendedProps.type', 'booking');
     expect($bookingEvent['extendedProps']['eventTitle'])->toBe('Seminar Literasi');
     expect($bookingEvent['extendedProps']['timeRange'])->toContain('WIB');
+
+    // August 2026 includes official Indonesian national holiday HUT RI
+    $this->getJson('/kalender/kunjungan?start=2026-08-01&end=2026-08-31')
+        ->assertOk()
+        ->assertSee('Proklamasi Kemerdekaan RI')
+        ->assertSee('holiday');
 });
 
-it('allows public submission with required letter upload stored privately and rejects missing or invalid files', function () {
+it('allows submission via dedicated token link with required letter upload stored privately and rejects missing or invalid files', function () {
     Queue::fake();
     Storage::fake('local');
     config([
@@ -136,8 +157,11 @@ it('allows public submission with required letter upload stored privately and re
     $room = Room::factory()->create(['is_active' => true]);
     $date = now()->addDays(4)->toDateString();
 
+    $bookingLink = makePublicSubmissionLink(SubmissionLink::TYPE_BOOKING);
+    $visitLink = makePublicSubmissionLink(SubmissionLink::TYPE_VISIT);
+
     // Missing letter should fail validation
-    $this->post(route('public.bookings.store'), [
+    $this->post(route('public.submission.token.store', $bookingLink->token), [
         'room_id' => $room->id,
         'borrower_name' => 'Andi Pratama',
         'organization' => 'Komunitas Baca Magelang',
@@ -149,7 +173,7 @@ it('allows public submission with required letter upload stored privately and re
     ])->assertSessionHasErrors('letter');
 
     // Invalid file extension should fail validation
-    $this->post(route('public.visits.store'), [
+    $this->post(route('public.submission.token.store', $visitLink->token), [
         'institution_name' => 'SMPN 2 Muntilan',
         'pic_name' => 'Ibu Rina',
         'phone' => '085612345678',
@@ -162,7 +186,7 @@ it('allows public submission with required letter upload stored privately and re
     ])->assertSessionHasErrors('letter');
 
     // Valid PDF for booking
-    $this->post(route('public.bookings.store'), [
+    $this->post(route('public.submission.token.store', $bookingLink->token), [
         'room_id' => $room->id,
         'borrower_name' => 'Andi Pratama',
         'organization' => 'Komunitas Baca Magelang',
@@ -173,7 +197,7 @@ it('allows public submission with required letter upload stored privately and re
         'end_time' => '11:30',
         'notes' => 'Butuh proyektor.',
         'letter' => UploadedFile::fake()->create('surat-booking.pdf', 120, 'application/pdf'),
-    ])->assertRedirect(route('public.dashboard', ['tab' => 'bookings']));
+    ])->assertRedirect(route('public.submission.success', $bookingLink->token));
 
     $booking = RoomBooking::first();
     expect($booking)->not->toBeNull();
@@ -181,9 +205,10 @@ it('allows public submission with required letter upload stored privately and re
     expect($booking->status)->toBe(RoomBooking::STATUS_PENDING);
     expect($booking->letter_path)->toStartWith('letters/bookings/');
     Storage::disk('local')->assertExists($booking->letter_path);
+    expect($bookingLink->refresh()->isUsed())->toBeTrue();
 
     // Valid JPG for visit
-    $this->post(route('public.visits.store'), [
+    $this->post(route('public.submission.token.store', $visitLink->token), [
         'institution_name' => 'SMPN 2 Muntilan',
         'pic_name' => 'Ibu Rina',
         'phone' => '085612345678',
@@ -193,7 +218,7 @@ it('allows public submission with required letter upload stored privately and re
         'estimated_visitors' => 45,
         'purpose' => 'Wisata literasi.',
         'letter' => UploadedFile::fake()->image('surat-kunjungan.jpg'),
-    ])->assertRedirect(route('public.dashboard', ['tab' => 'visits']));
+    ])->assertRedirect(route('public.submission.success', $visitLink->token));
 
     $visit = VisitSchedule::first();
     expect($visit)->not->toBeNull();
@@ -201,8 +226,9 @@ it('allows public submission with required letter upload stored privately and re
     expect($visit->status)->toBe(VisitSchedule::STATUS_PENDING);
     expect($visit->letter_path)->toStartWith('letters/visits/');
     Storage::disk('local')->assertExists($visit->letter_path);
+    expect($visitLink->refresh()->isUsed())->toBeTrue();
 
-    // 2 submissions x (Admin + PIC) = 4 queued jobs when no field officers have phones configured
+    // 2 submissions x (Admin + PIC) = 4 queued jobs when no staff have phones configured
     Queue::assertPushed(SendWhatsAppNotificationJob::class, 4);
 });
 
@@ -215,7 +241,6 @@ it('normalizes HH:MM:SS time inputs and surfaces new pending submissions at the 
     $admin->assignRole('superadmin');
 
     $room = Room::factory()->create(['is_active' => true]);
-    // Pre-existing approved future records
     RoomBooking::factory()->approved()->create([
         'room_id' => $room->id,
         'event_title' => 'Approved Booking Lama',
@@ -227,8 +252,10 @@ it('normalizes HH:MM:SS time inputs and surfaces new pending submissions at the 
     ]);
 
     $date = now()->addDays(3)->toDateString();
+    $bookingLink = makePublicSubmissionLink(SubmissionLink::TYPE_BOOKING);
+    $visitLink = makePublicSubmissionLink(SubmissionLink::TYPE_VISIT);
 
-    $this->post(route('public.bookings.store'), [
+    $this->post(route('public.submission.token.store', $bookingLink->token), [
         'form_type' => 'booking',
         'room_id' => $room->id,
         'borrower_name' => 'Siti Aminah',
@@ -239,9 +266,9 @@ it('normalizes HH:MM:SS time inputs and surfaces new pending submissions at the 
         'start_time' => '09:00:00',
         'end_time' => '11:00:00',
         'letter' => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
-    ])->assertRedirect(route('public.dashboard', ['tab' => 'bookings']));
+    ])->assertRedirect(route('public.submission.success', $bookingLink->token));
 
-    $this->post(route('public.visits.store'), [
+    $this->post(route('public.submission.token.store', $visitLink->token), [
         'form_type' => 'visit',
         'institution_name' => 'SDN Baru Pending',
         'pic_name' => 'Pak Budi',
@@ -252,7 +279,7 @@ it('normalizes HH:MM:SS time inputs and surfaces new pending submissions at the 
         'estimated_visitors' => 35,
         'purpose' => 'Belajar di perpustakaan',
         'letter' => UploadedFile::fake()->image('surat-visit.png'),
-    ])->assertRedirect(route('public.dashboard', ['tab' => 'visits']));
+    ])->assertRedirect(route('public.submission.success', $visitLink->token));
 
     $this->actingAs($admin);
 
@@ -268,36 +295,16 @@ it('normalizes HH:MM:SS time inputs and surfaces new pending submissions at the 
     expect(strpos($visitsPage, 'SDN Baru Pending'))->toBeLessThan(strpos($visitsPage, 'Approved Visit Lama'));
 });
 
-it('preserves form_type on validation failure so the modal reopens with Indonesian error messages', function () {
+it('shows Indonesian message instead of validation.uploaded for oversized letter uploads on dedicated form', function () {
     $room = Room::factory()->create(['is_active' => true]);
-
-    $this->from(route('public.dashboard'))
-        ->post(route('public.bookings.store'), [
-            'form_type' => 'booking',
-            'room_id' => $room->id,
-            'borrower_name' => 'Tester',
-            'organization' => 'Org',
-            'phone' => '123',
-            'event_title' => 'Acara Uji',
-            'booking_date' => now()->addDay()->toDateString(),
-            'start_time' => '09:00',
-            'end_time' => '11:00',
-        ])
-        ->assertRedirect(route('public.dashboard'))
-        ->assertSessionHasErrors(['phone', 'letter']);
-
-    expect(session()->getOldInput('form_type'))->toBe('booking');
-});
-
-it('shows Indonesian message instead of validation.uploaded for oversized letter uploads', function () {
-    $room = Room::factory()->create(['is_active' => true]);
+    $bookingLink = makePublicSubmissionLink(SubmissionLink::TYPE_BOOKING);
 
     expect(__('validation.uploaded', ['attribute' => 'surat permohonan']))
         ->not->toBe('validation.uploaded')
         ->toContain('gagal diunggah');
 
-    $this->from(route('public.dashboard'))
-        ->post(route('public.bookings.store'), [
+    $this->from(route('public.submission.form', $bookingLink->token))
+        ->post(route('public.submission.token.store', $bookingLink->token), [
             'form_type' => 'booking',
             'room_id' => $room->id,
             'borrower_name' => 'Tester',
@@ -309,7 +316,7 @@ it('shows Indonesian message instead of validation.uploaded for oversized letter
             'end_time' => '11:00',
             'letter' => UploadedFile::fake()->create('besar.pdf', 4096, 'application/pdf'),
         ])
-        ->assertRedirect(route('public.dashboard'))
+        ->assertRedirect(route('public.submission.form', $bookingLink->token))
         ->assertSessionHasErrors([
             'letter' => 'Ukuran file surat permohonan maksimal 3 MB.',
         ]);

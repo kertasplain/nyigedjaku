@@ -51,4 +51,9 @@ return [
         'timeout' => (int) env('WA_TIMEOUT', 15),
     ],
 
+    'holidays' => [
+        'remote_enabled' => filter_var(env('HOLIDAYS_REMOTE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'timeout' => (int) env('HOLIDAYS_TIMEOUT', 5),
+    ],
+
 ];

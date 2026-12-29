@@ -127,9 +127,9 @@ class RoomBookingService
         }
     }
 
-    public function updateStatus(RoomBooking $booking, string $status, User $actor, ?string $notes = null): RoomBooking
+    public function updateStatus(RoomBooking $booking, string $status, User $actor, ?string $notes = null, ?string $rejectionReason = null): RoomBooking
     {
-        $updated = DB::transaction(function () use ($booking, $status, $actor, $notes): RoomBooking {
+        $updated = DB::transaction(function () use ($booking, $status, $actor, $notes, $rejectionReason): RoomBooking {
             Room::query()->whereKey($booking->room_id)->lockForUpdate()->first();
 
             if ($status === RoomBooking::STATUS_APPROVED) {
@@ -148,8 +148,12 @@ class RoomBookingService
                 $payload['notes'] = $notes;
             }
 
-            if ($status === RoomBooking::STATUS_APPROVED) {
+            if ($status === RoomBooking::STATUS_REJECTED) {
+                $reason = trim((string) ($rejectionReason ?? ''));
+                $payload['rejection_reason'] = $reason !== '' ? $reason : null;
+            } elseif ($status === RoomBooking::STATUS_APPROVED) {
                 $payload['approved_by'] = $actor->id;
+                $payload['rejection_reason'] = null;
             }
 
             $booking->update($payload);

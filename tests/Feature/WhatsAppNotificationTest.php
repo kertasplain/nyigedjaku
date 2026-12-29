@@ -114,8 +114,10 @@ it('dispatches staggered whatsapp notifications to admin, PIC, and active petuga
         'estimated_visitors' => 30,
         'purpose' => 'Kunjungan',
     ]);
-    $visitService->updateStatus($visit, VisitSchedule::STATUS_REJECTED, $admin);
-    expect(NotificationLog::where('event', NotificationLog::EVENT_REJECTED)->where('recipient_phone', '6281355556666')->exists())->toBeTrue();
+    $visitService->updateStatus($visit, VisitSchedule::STATUS_REJECTED, $admin, 'Jadwal kunjungan bentrok dengan agenda dinas.');
+    $rejectedLog = NotificationLog::where('event', NotificationLog::EVENT_REJECTED)->where('recipient_phone', '6281355556666')->first();
+    expect($rejectedLog)->not->toBeNull();
+    expect($rejectedLog->message)->toContain('Catatan Penolakan: Jadwal kunjungan bentrok dengan agenda dinas.');
     expect(NotificationLog::where('notifiable_type', VisitSchedule::class)->where('event', NotificationLog::EVENT_CANCELLED_OFFICER)->exists())->toBeFalse();
 
     // Total: 4 + 3 + 3 + 4 + 1 = 15 queued jobs

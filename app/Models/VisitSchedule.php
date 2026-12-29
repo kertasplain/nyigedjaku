@@ -42,6 +42,7 @@ class VisitSchedule extends Model
         'purpose',
         'letter_path',
         'status',
+        'rejection_reason',
         'checked_in_at',
         'checked_out_at',
         'security_notes',

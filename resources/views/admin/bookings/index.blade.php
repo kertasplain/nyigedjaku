@@ -22,9 +22,14 @@
         <input type="date" name="date" value="{{ request('date') }}" class="rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
         <button type="submit" class="rounded-lg bg-slate-800 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-900">Filter</button>
     </form>
-    @role('superadmin')
-        <a href="{{ route('admin.bookings.create') }}" class="inline-flex justify-center rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">+ Tambah Peminjaman</a>
-    @endrole
+    <div class="flex flex-wrap gap-2">
+        @if (in_array('booking', auth()->user()->allowedSubmissionLinkTypes(), true))
+            <a href="{{ route('admin.submission-links.index', ['type' => 'booking']) }}" class="inline-flex justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap">+ Link Formulir WA</a>
+        @endif
+        @role('superadmin')
+            <a href="{{ route('admin.bookings.create') }}" class="inline-flex justify-center rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 whitespace-nowrap">+ Tambah Peminjaman</a>
+        @endrole
+    </div>
 </div>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -78,6 +83,9 @@
                             @if ($booking->approver)
                                 <p class="mt-0.5 text-[11px] text-slate-400">{{ $booking->approver->name }}</p>
                             @endif
+                            @if ($booking->status === 'rejected' && $booking->rejection_reason)
+                                <p class="mt-1 max-w-[16rem] text-[11px] leading-snug text-rose-600">Alasan: {{ $booking->rejection_reason }}</p>
+                            @endif
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                             @if (auth()->user()->canVerifyBookings())
@@ -88,12 +96,13 @@
                                         <input type="hidden" name="status" value="approved">
                                         <button type="submit" class="rounded bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Setujui</button>
                                     </form>
-                                    <form method="POST" action="{{ route('admin.bookings.status', $booking) }}" class="inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="hidden" name="status" value="rejected">
-                                        <button type="submit" class="rounded bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700">Tolak</button>
-                                    </form>
+                                    <button type="button"
+                                        @click="$dispatch('open-reject-modal', @js([
+                                            'action' => route('admin.bookings.status', $booking),
+                                            'title' => 'Tolak Peminjaman '.$booking->booking_code,
+                                            'subtitle' => $booking->event_title.' • '.$booking->organization,
+                                        ]))"
+                                        class="rounded bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700">Tolak</button>
                                 @elseif ($booking->status === 'approved')
                                     <form method="POST" action="{{ route('admin.bookings.status', $booking) }}" class="inline" onsubmit="return confirm('Batalkan jadwal ini?')">
                                         @csrf

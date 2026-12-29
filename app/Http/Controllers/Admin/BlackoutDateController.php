@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreBlackoutDateRequest;
 use App\Http\Requests\Admin\UpdateBlackoutDateRequest;
 use App\Models\BlackoutDate;
+use App\Services\IndonesianHolidayService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BlackoutDateController extends Controller
@@ -18,6 +20,22 @@ class BlackoutDateController extends Controller
             ->paginate(15);
 
         return view('admin.blackout-dates.index', compact('blackoutDates'));
+    }
+
+    public function syncHolidays(Request $request, IndonesianHolidayService $holidayService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'year' => ['nullable', 'integer', 'min:2024', 'max:2035'],
+        ]);
+
+        $year = isset($validated['year']) ? (int) $validated['year'] : now()->year;
+        $result = $holidayService->syncToBlackoutDates($year);
+
+        $sourceLabel = $result['source'] === 'fallback' ? 'data resmi cadangan' : $result['source'];
+
+        return redirect()
+            ->route('admin.blackout-dates.index')
+            ->with('success', "Berhasil menyinkronkan {$result['synced']} hari libur nasional Indonesia tahun {$result['year']} (sumber: {$sourceLabel}).");
     }
 
     public function create(): View

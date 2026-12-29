@@ -79,8 +79,20 @@ it('allows kasubbag umpeg to verify only room bookings and view booking letters'
     $this->get(route('admin.bookings.letter', ['booking' => $booking, 'download' => 1]))
         ->assertOk()
         ->assertHeader('content-disposition', "attachment; filename=surat-peminjaman-{$booking->booking_code}.pdf");
+    $this->patch(route('admin.bookings.status', $booking), ['status' => RoomBooking::STATUS_REJECTED])
+        ->assertSessionHasErrors('rejection_reason');
+    $this->patch(route('admin.bookings.status', $booking), [
+        'status' => RoomBooking::STATUS_REJECTED,
+        'rejection_reason' => 'Ruangan sedang dipakai kegiatan dinas.',
+    ])->assertSessionHasNoErrors();
+    expect($booking->refresh()->status)->toBe(RoomBooking::STATUS_REJECTED);
+    expect($booking->rejection_reason)->toBe('Ruangan sedang dipakai kegiatan dinas.');
+    $this->get('/admin/bookings')->assertOk()->assertSee('Ruangan sedang dipakai kegiatan dinas.');
+
+    // Approve clears rejection note
     $this->patch(route('admin.bookings.status', $booking), ['status' => RoomBooking::STATUS_APPROVED])->assertSessionHasNoErrors();
     expect($booking->refresh()->status)->toBe(RoomBooking::STATUS_APPROVED);
+    expect($booking->rejection_reason)->toBeNull();
 
     // Forbidden on visits, admin dashboard, rooms, roles, and pencatatan
     $this->get('/admin')->assertForbidden();
@@ -120,8 +132,20 @@ it('allows petugas layanan to verify only visit schedules and view visit letters
     $this->get(route('admin.visits.letter', ['visit' => $visit, 'download' => 1]))
         ->assertOk()
         ->assertHeader('content-disposition', "attachment; filename=surat-kunjungan-{$visit->visit_code}.pdf");
+    $this->patch(route('admin.visits.status', $visit), ['status' => VisitSchedule::STATUS_REJECTED])
+        ->assertSessionHasErrors('rejection_reason');
+    $this->patch(route('admin.visits.status', $visit), [
+        'status' => VisitSchedule::STATUS_REJECTED,
+        'rejection_reason' => 'Kuota kunjungan pada jam tersebut penuh.',
+    ])->assertSessionHasNoErrors();
+    expect($visit->refresh()->status)->toBe(VisitSchedule::STATUS_REJECTED);
+    expect($visit->rejection_reason)->toBe('Kuota kunjungan pada jam tersebut penuh.');
+    $this->get('/admin/visits')->assertOk()->assertSee('Kuota kunjungan pada jam tersebut penuh.');
+
+    // Approve clears rejection note
     $this->patch(route('admin.visits.status', $visit), ['status' => VisitSchedule::STATUS_APPROVED])->assertSessionHasNoErrors();
     expect($visit->refresh()->status)->toBe(VisitSchedule::STATUS_APPROVED);
+    expect($visit->rejection_reason)->toBeNull();
 
     // Forbidden on bookings, admin dashboard, rooms, roles, and pencatatan
     $this->get('/admin')->assertForbidden();

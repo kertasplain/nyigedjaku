@@ -112,9 +112,9 @@ class VisitScheduleService
         }
     }
 
-    public function updateStatus(VisitSchedule $visit, string $status, User $actor): VisitSchedule
+    public function updateStatus(VisitSchedule $visit, string $status, User $actor, ?string $rejectionReason = null): VisitSchedule
     {
-        $updated = DB::transaction(function () use ($visit, $status, $actor): VisitSchedule {
+        $updated = DB::transaction(function () use ($visit, $status, $actor, $rejectionReason): VisitSchedule {
             if ($status === VisitSchedule::STATUS_APPROVED) {
                 $this->conflictService->assertVisitDateAvailable(
                     $visit->visit_date->toDateString(),
@@ -125,8 +125,12 @@ class VisitScheduleService
 
             $payload = ['status' => $status];
 
-            if ($status === VisitSchedule::STATUS_APPROVED) {
+            if ($status === VisitSchedule::STATUS_REJECTED) {
+                $reason = trim((string) ($rejectionReason ?? ''));
+                $payload['rejection_reason'] = $reason !== '' ? $reason : null;
+            } elseif ($status === VisitSchedule::STATUS_APPROVED) {
                 $payload['approved_by'] = $actor->id;
+                $payload['rejection_reason'] = null;
             }
 
             $visit->update($payload);

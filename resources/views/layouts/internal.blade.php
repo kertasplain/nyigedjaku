@@ -134,6 +134,11 @@
                         <span>Pencatatan Lapangan</span>
                     </a>
                 @endif
+                @if (auth()->user()->canGenerateSubmissionLinks())
+                    <a href="{{ route('admin.submission-links.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.submission-links.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                        <span>Link Formulir</span>
+                    </a>
+                @endif
                 <a href="{{ route('profile.edit') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('profile.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                     <span>Profil &amp; Password</span>
                 </a>
@@ -296,6 +301,74 @@
                     </div>
                 </template>
             </div>
+        </div>
+    </div>
+
+    <!-- Reusable Rejection Note Modal -->
+    <div x-data="{
+        isOpen: false,
+        action: '',
+        title: 'Tolak Pengajuan',
+        subtitle: '',
+        reason: '',
+        submitting: false,
+        open(detail) {
+            this.action = detail.action || '';
+            this.title = detail.title || 'Tolak Pengajuan';
+            this.subtitle = detail.subtitle || '';
+            this.reason = '';
+            this.submitting = false;
+            this.isOpen = true;
+            this.$nextTick(() => this.$refs.reasonInput?.focus());
+        },
+        close() {
+            this.isOpen = false;
+            this.action = '';
+            this.reason = '';
+            this.submitting = false;
+        },
+    }"
+    @open-reject-modal.window="open($event.detail)"
+    @keydown.escape.window="if (isOpen) close()"
+    x-cloak
+    x-show="isOpen"
+    x-transition.opacity.duration.150ms
+    @click.self="close()"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-[2px] p-4">
+        <div class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+                <div class="min-w-0">
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white" x-text="title"></h3>
+                    <p x-show="subtitle" class="mt-0.5 text-xs text-slate-500 dark:text-slate-400" x-text="subtitle"></p>
+                </div>
+                <button type="button" @click="close()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition" aria-label="Tutup">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form method="POST" :action="action" class="space-y-4 p-5" @submit="submitting = true">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="status" value="rejected">
+
+                <div>
+                    <label for="reject-reason-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Catatan Penolakan *</label>
+                    <textarea id="reject-reason-input" x-ref="reasonInput" name="rejection_reason" x-model="reason" rows="3" maxlength="1000" required
+                        placeholder="Tuliskan alasan penolakan agar dapat diketahui pemohon..."
+                        class="mt-1.5 w-full rounded-lg border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-sm focus:border-rose-500 focus:ring-rose-500"></textarea>
+                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Catatan ini akan dikirimkan ke pemohon via WhatsApp dan ditampilkan pada halaman monitoring.</p>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" @click="close()" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">Batal</button>
+                    <button type="submit" :disabled="submitting" class="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60 transition">
+                        <span x-show="!submitting">Konfirmasi Tolak</span>
+                        <span x-cloak x-show="submitting">Memproses...</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </body>

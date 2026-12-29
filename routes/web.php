@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\RoomBookingController;
 use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\SiteSettingController;
 use App\Http\Controllers\Admin\StaffUserController;
+use App\Http\Controllers\Admin\SubmissionLinkController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\VisitScheduleController;
 use App\Http\Controllers\BrandingController;
@@ -39,8 +40,9 @@ Route::get('/monitoring', [PublicMonitoringController::class, 'page'])->name('pu
 Route::get('/monitoring/pengajuan', [PublicMonitoringController::class, 'index'])->name('public.monitoring.index');
 Route::get('/testimoni', [PublicTestimonialController::class, 'index'])->name('public.testimonials.page');
 Route::get('/faq', [PublicFaqController::class, 'index'])->name('public.faqs.page');
-Route::post('/pengajuan/peminjaman', [PublicSubmissionController::class, 'storeBooking'])->name('public.bookings.store');
-Route::post('/pengajuan/kunjungan', [PublicSubmissionController::class, 'storeVisit'])->name('public.visits.store');
+Route::get('/formulir/{token}', [PublicSubmissionController::class, 'showForm'])->name('public.submission.form');
+Route::post('/formulir/{token}', [PublicSubmissionController::class, 'submitForm'])->name('public.submission.token.store');
+Route::get('/formulir/{token}/selesai', [PublicSubmissionController::class, 'success'])->name('public.submission.success');
 
 /*
 |--------------------------------------------------------------------------
@@ -87,6 +89,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     });
 
+    // Link formulir pengajuan khusus petugas (bukan Kabid Perpustakaan read-only — dicek juga di controller)
+    Route::middleware(['auth', 'active', 'role_or_permission:superadmin|kasubbag_umpeg|petugas_layanan|petugas_lapangan|bookings.view|bookings.verify|visits.view|visits.verify|attendance.record'])->group(function () {
+        Route::get('submission-links', [SubmissionLinkController::class, 'index'])->name('submission-links.index');
+        Route::post('submission-links', [SubmissionLinkController::class, 'store'])->name('submission-links.store');
+        Route::delete('submission-links/{submissionLink}', [SubmissionLinkController::class, 'destroy'])->name('submission-links.destroy');
+    });
+
     // Pengelolaan master data, CRUD, konten, role, akun petugas, & log WA: khusus Superadmin
     Route::middleware(['auth', 'active', 'role:superadmin'])->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
@@ -95,6 +104,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::resource('bookings', RoomBookingController::class)->except(['index', 'show']);
         Route::resource('visits', VisitScheduleController::class)->except(['index', 'show']);
 
+        Route::post('blackout-dates/sync-holidays', [BlackoutDateController::class, 'syncHolidays'])->name('blackout-dates.sync-holidays');
         Route::resource('blackout-dates', BlackoutDateController::class)->except(['show']);
         Route::resource('testimonials', TestimonialController::class)->except(['show']);
         Route::resource('faqs', FaqController::class)->except(['show']);

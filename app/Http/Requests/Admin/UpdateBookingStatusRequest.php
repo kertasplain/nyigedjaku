@@ -24,7 +24,18 @@ class UpdateBookingStatusRequest extends FormRequest
                 RoomBooking::STATUS_REJECTED,
                 RoomBooking::STATUS_CANCELLED,
             ])],
+            'rejection_reason' => ['nullable', 'required_if:status,rejected', 'string', 'max:1000'],
             'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'rejection_reason.required_if' => 'Catatan penolakan wajib diisi saat menolak pengajuan.',
         ];
     }
 }

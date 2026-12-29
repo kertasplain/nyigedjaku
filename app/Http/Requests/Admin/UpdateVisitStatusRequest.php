@@ -24,6 +24,17 @@ class UpdateVisitStatusRequest extends FormRequest
                 VisitSchedule::STATUS_REJECTED,
                 VisitSchedule::STATUS_CANCELLED,
             ])],
+            'rejection_reason' => ['nullable', 'required_if:status,rejected', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'rejection_reason.required_if' => 'Catatan penolakan wajib diisi saat menolak pengajuan.',
         ];
     }
 }

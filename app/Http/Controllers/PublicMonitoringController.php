@@ -12,12 +12,11 @@ class PublicMonitoringController extends Controller
     public function page(Request $request, PublicDashboardService $dashboardService): View
     {
         $q = trim((string) $request->query('q', ''));
-        $type = trim((string) $request->query('type', ''));
-        $status = trim((string) $request->query('status', ''));
+        $status = PublicDashboardService::normalizeMonitoringStatus($request->query('status')) ?? '';
 
         $monitoringItems = $dashboardService->searchMonitoring(
             $q !== '' ? $q : null,
-            $type !== '' ? $type : null,
+            null,
             $status !== '' ? $status : null,
         );
 
@@ -25,7 +24,6 @@ class PublicMonitoringController extends Controller
             'monitoringItems' => $monitoringItems,
             'initialFilters' => [
                 'q' => $q,
-                'type' => $type,
                 'status' => $status,
             ],
         ]);
@@ -35,21 +33,21 @@ class PublicMonitoringController extends Controller
     {
         $items = $dashboardService->searchMonitoring(
             $request->query('q'),
-            $request->query('type'),
+            null,
             $request->query('status'),
         );
 
         $counts = [
             'total' => count($items),
-            'pending' => 0,
-            'approved' => 0,
+            'terlaksana' => 0,
+            'menunggu' => 0,
+            'tolak' => 0,
         ];
 
         foreach ($items as $item) {
-            if ($item['status'] === 'pending') {
-                $counts['pending']++;
-            } elseif ($item['status'] === 'approved') {
-                $counts['approved']++;
+            $bucket = $item['bucket'] ?? null;
+            if ($bucket !== null && isset($counts[$bucket])) {
+                $counts[$bucket]++;
             }
         }
 

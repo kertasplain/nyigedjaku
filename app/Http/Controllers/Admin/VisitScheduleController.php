@@ -76,10 +76,13 @@ class VisitScheduleController extends Controller
 
     public function updateStatus(UpdateVisitStatusRequest $request, VisitSchedule $visit): RedirectResponse
     {
+        $validated = $request->validated();
+
         $updated = $this->visitScheduleService->updateStatus(
             $visit,
-            $request->validated()['status'],
+            $validated['status'],
             $request->user(),
+            $validated['rejection_reason'] ?? null,
         );
 
         return back()->with('success', "Status {$updated->visit_code} diperbarui menjadi {$updated->statusLabel()}.");

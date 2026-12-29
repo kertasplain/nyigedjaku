@@ -100,6 +100,33 @@ class User extends Authenticatable
             && ! $this->canVerifyVisits();
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function allowedSubmissionLinkTypes(): array
+    {
+        if ($this->hasRole('superadmin') || $this->hasRole('petugas_lapangan')) {
+            return [SubmissionLink::TYPE_BOOKING, SubmissionLink::TYPE_VISIT];
+        }
+
+        $types = [];
+
+        if ($this->canVerifyBookings() || $this->hasPermissionSafely('bookings.view')) {
+            $types[] = SubmissionLink::TYPE_BOOKING;
+        }
+
+        if ($this->canVerifyVisits() || ($this->hasPermissionSafely('visits.view') && ! $this->isVisitReceiverOnly())) {
+            $types[] = SubmissionLink::TYPE_VISIT;
+        }
+
+        return $types;
+    }
+
+    public function canGenerateSubmissionLinks(): bool
+    {
+        return $this->allowedSubmissionLinkTypes() !== [];
+    }
+
     public function roleLabel(): string
     {
         foreach (array_keys(RoleService::SYSTEM_ROLES) as $systemRole) {

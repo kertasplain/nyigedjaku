@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\SendWhatsAppNotificationJob;
 use App\Models\NotificationLog;
 use App\Models\RoomBooking;
+use App\Models\SubmissionLink;
 use App\Models\User;
 use App\Models\VisitSchedule;
 use Carbon\Carbon;
@@ -45,6 +46,99 @@ class WhatsAppService
         }
 
         return $digits;
+    }
+
+    public function extractPersonalPhone(?string $phone): string
+    {
+        $normalized = $this->normalizePhone($phone);
+
+        if ($normalized === '' || str_contains($normalized, '@g.us')) {
+            return '';
+        }
+
+        if (str_ends_with($normalized, '@s.whatsapp.net')) {
+            $normalized = substr($normalized, 0, -strlen('@s.whatsapp.net'));
+        }
+
+        return preg_replace('/\D+/', '', $normalized) ?? '';
+    }
+
+    public function buildWaMeUrl(?string $phone, string $message): string
+    {
+        $digits = $this->extractPersonalPhone($phone);
+        $encoded = rawurlencode($message);
+
+        if ($digits !== '') {
+            return "https://wa.me/{$digits}?text={$encoded}";
+        }
+
+        return "https://wa.me/?text={$encoded}";
+    }
+
+    public function resolvePublicContactPhone(string $serviceType): string
+    {
+        $roleCandidates = $serviceType === SubmissionLink::TYPE_VISIT
+            ? ['petugas_layanan', 'superadmin']
+            : ['kasubbag_umpeg', 'superadmin'];
+
+        foreach ($roleCandidates as $role) {
+            foreach ($this->getActiveUserPhones([$role]) as $phone) {
+                $personal = $this->extractPersonalPhone($phone);
+                if ($personal !== '') {
+                    return $personal;
+                }
+            }
+        }
+
+        $sitePhone = $this->extractPersonalPhone((string) app(SiteSettingService::class)->get('contact_phone', ''));
+        if ($sitePhone !== '') {
+            return $sitePhone;
+        }
+
+        return $this->extractPersonalPhone((string) config('services.whatsapp.admin_phone'));
+    }
+
+    public function buildPublicInquiryWaUrl(string $serviceType, ?string $roomName = null, ?string $date = null): string
+    {
+        $appName = (string) app(SiteSettingService::class)->get('app_name', 'DISPUSPA Kabupaten Magelang');
+        $phone = $this->resolvePublicContactPhone($serviceType);
+
+        if ($serviceType === SubmissionLink::TYPE_VISIT) {
+            $greeting = 'Halo Petugas Layanan '.$appName.', saya ingin mengajukan *Jadwal Kunjungan*.';
+            if ($date) {
+                $greeting .= "\nRencana tanggal: {$date}";
+            }
+            $greeting .= "\nMohon informasi ketersediaan jadwal serta tautan formulir pengajuan. Terima kasih.";
+        } else {
+            $greeting = 'Halo Kasubbag Umpeg '.$appName.', saya ingin mengajukan *Peminjaman Gedung*.';
+            if ($roomName) {
+                $greeting .= "\nRuangan yang diminati: {$roomName}";
+            }
+            if ($date) {
+                $greeting .= "\nRencana tanggal: {$date}";
+            }
+            $greeting .= "\nMohon informasi ketersediaan ruangan serta tautan formulir pengajuan. Terima kasih.";
+        }
+
+        return $this->buildWaMeUrl($phone, $greeting);
+    }
+
+    public function buildSubmissionLinkWaUrl(SubmissionLink $link): string
+    {
+        $appName = (string) app(SiteSettingService::class)->get('app_name', 'DISPUSPA Kabupaten Magelang');
+        $institutionName = (string) app(SiteSettingService::class)->get('institution_full_name', 'DISPUSPA Kabupaten Magelang');
+        $recipient = $link->recipient_name ? "Bapak/Ibu {$link->recipient_name}" : 'Bapak/Ibu';
+        $expiry = $link->expires_at?->translatedFormat('d F Y, H:i').' WIB';
+
+        $message = "Yth. {$recipient},\n\n"
+            ."Berikut adalah tautan formulir pengajuan *{$link->typeLabel()}* pada {$appName}:\n"
+            .$link->publicUrl()."\n\n"
+            .'Mohon lengkapi data serta unggah surat permohonan (PDF/JPG/PNG, maks. 3 MB).'
+            .($expiry ? "\nTautan berlaku hingga: *{$expiry}* (sekali pakai)." : '')
+            .($link->notes ? "\nCatatan petugas: {$link->notes}" : '')
+            ."\n\nTerima kasih.\n— {$institutionName}";
+
+        return $this->buildWaMeUrl($link->recipient_phone, $message);
     }
 
     public function resolveEndpoint(?string $driver = null, ?string $apiUrl = null): string
@@ -333,7 +427,7 @@ class WhatsAppService
                 NotificationLog::EVENT_REJECTED => "*PEMBERITAHUAN PENOLAKAN PEMINJAMAN GEDUNG*\n"
                     ."Yth. Bapak/Ibu {$notifiable->borrower_name},\n\n"
                     ."Dengan hormat, mohon maaf pengajuan peminjaman gedung dengan kode *{$notifiable->booking_code}* untuk kegiatan {$notifiable->event_title} pada tanggal {$date} belum dapat kami setujui."
-                    .($notifiable->notes ? "\nCatatan: {$notifiable->notes}" : '')
+                    .(($notifiable->rejection_reason ?: $notifiable->notes) ? "\nCatatan Penolakan: ".($notifiable->rejection_reason ?: $notifiable->notes) : '')
                     ."\n\nSilakan mengajukan jadwal lain melalui {$appName}. Terima kasih.\n"
                     ."— {$institutionName}",
                 NotificationLog::EVENT_CANCELLED => "*PEMBERITAHUAN PEMBATALAN PEMINJAMAN GEDUNG*\n"
@@ -460,8 +554,9 @@ class WhatsAppService
                     ."— {$institutionName}",
                 NotificationLog::EVENT_REJECTED => "*PEMBERITAHUAN PENOLAKAN JADWAL KUNJUNGAN*\n"
                     ."Yth. Bapak/Ibu {$notifiable->pic_name},\n\n"
-                    ."Dengan hormat, mohon maaf pengajuan jadwal kunjungan *{$notifiable->visit_code}* ({$notifiable->institution_name}, {$date}) belum dapat kami setujui.\n"
-                    ."Silakan mengajukan jadwal lain melalui {$appName}. Terima kasih.\n"
+                    ."Dengan hormat, mohon maaf pengajuan jadwal kunjungan *{$notifiable->visit_code}* ({$notifiable->institution_name}, {$date}) belum dapat kami setujui."
+                    .($notifiable->rejection_reason ? "\nCatatan Penolakan: {$notifiable->rejection_reason}" : '')
+                    ."\n\nSilakan mengajukan jadwal lain melalui {$appName}. Terima kasih.\n"
                     ."— {$institutionName}",
                 NotificationLog::EVENT_CANCELLED => "*PEMBERITAHUAN PEMBATALAN JADWAL KUNJUNGAN*\n"
                     ."Yth. Bapak/Ibu {$notifiable->pic_name},\n\n"

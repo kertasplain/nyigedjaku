@@ -89,6 +89,7 @@ class RoomBookingController extends Controller
             $validated['status'],
             $request->user(),
             $validated['notes'] ?? null,
+            $validated['rejection_reason'] ?? null,
         );
 
         return back()->with('success', "Status {$updated->booking_code} diperbarui menjadi {$updated->statusLabel()}.");
