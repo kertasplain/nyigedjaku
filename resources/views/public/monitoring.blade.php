@@ -3,81 +3,20 @@
 @section('title', $siteSettings['monitoring_section_title'].' — '.$siteSettings['app_name'])
 
 @section('content')
-<div x-data="{
-    items: @js($monitoringItems),
-    q: @js($initialFilters['q']),
-    status: @js($initialFilters['status']),
-    loading: false,
-    get summary() {
-        const counts = { total: this.items.length, terlaksana: 0, menunggu: 0, tolak: 0 };
-        for (const item of this.items) {
-            if (item.bucket === 'terlaksana') counts.terlaksana++;
-            else if (item.bucket === 'menunggu') counts.menunggu++;
-            else if (item.bucket === 'tolak') counts.tolak++;
-        }
-        return counts;
-    },
-    async fetchItems() {
-        this.loading = true;
-        try {
-            const params = new URLSearchParams();
-            if (this.q.trim()) params.set('q', this.q.trim());
-            if (this.status) params.set('status', this.status);
+@php
+    $monitoringInitialState = [
+        'items' => $monitoringItems,
+        'type' => $initialFilters['type'],
+        'status' => $initialFilters['status'],
+        'bucketCounts' => $bucketCounts,
+        'typeCounts' => $typeCounts,
+        'pageUrl' => route('public.monitoring.page', [], false),
+        'apiUrl' => route('public.monitoring.index', [], false),
+    ];
+@endphp
+<script id="monitoring-initial-state" type="application/json">@json($monitoringInitialState)</script>
 
-            const qs = params.toString();
-            const targetUrl = '{{ route('public.monitoring.page') }}' + (qs ? '?' + qs : '');
-            window.history.replaceState({}, '', targetUrl);
-
-            const res = await fetch('{{ route('public.monitoring.index') }}' + (qs ? '?' + qs : ''), {
-                headers: { 'Accept': 'application/json' },
-            });
-            if (res.ok) {
-                const data = await res.json();
-                this.items = data.items || [];
-            }
-        } finally {
-            this.loading = false;
-        }
-    },
-    toggleStatus(val) {
-        this.status = this.status === val ? '' : val;
-        this.fetchItems();
-    },
-    clearSearch() {
-        this.q = '';
-        this.fetchItems();
-    },
-    resetFilters() {
-        this.q = '';
-        this.status = '';
-        this.fetchItems();
-    },
-    badgeClass(stage) {
-        if (stage === 'approved') return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-700/50';
-        if (stage === 'in_progress') return 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-950/60 dark:text-sky-300 dark:ring-sky-700/50';
-        if (stage === 'completed') return 'bg-brand-50 text-brand-700 ring-brand-600/20 dark:bg-brand-900/60 dark:text-brand-200 dark:ring-brand-700/50';
-        if (stage === 'rejected') return 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-700/50';
-        if (stage === 'cancelled') return 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600/50';
-        return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-700/50';
-    },
-    stepClass(item, stepIndex) {
-        if (item.stage === 'rejected' || item.stage === 'cancelled') {
-            if (stepIndex === 1) return 'bg-brand-600 text-white border-brand-600';
-            if (stepIndex === 2) return item.stage === 'rejected' ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-500 text-white border-slate-500';
-            return 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800 dark:text-slate-500 dark:border-slate-700';
-        }
-        if (item.step >= stepIndex) {
-            return 'bg-emerald-600 text-white border-emerald-600';
-        }
-        return 'bg-white text-slate-400 border-slate-300 dark:bg-slate-900 dark:text-slate-500 dark:border-slate-700';
-    },
-    lineClass(item, afterStep) {
-        if (item.stage === 'rejected' || item.stage === 'cancelled') {
-            return afterStep === 1 ? (item.stage === 'rejected' ? 'bg-rose-300 dark:bg-rose-800' : 'bg-slate-300 dark:bg-slate-700') : 'bg-slate-200 dark:bg-slate-700';
-        }
-        return item.step > afterStep ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700';
-    },
-}">
+<div x-data="dispuspaMonitoring('monitoring-initial-state')">
     <!-- Light Clean Header -->
     <section class="border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -103,65 +42,100 @@
 
     <!-- Main Content -->
     <section class="mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:px-8">
+        <!-- Tab pemisah Monitoring Kunjungan & Monitoring Peminjaman Gedung -->
+        <div class="inline-flex flex-wrap gap-1 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-1.5" role="tablist" aria-label="Kategori monitoring">
+            <a href="{{ route('public.monitoring.page', ['type' => 'visit'], false) }}" role="tab" :aria-selected="(type === 'visit').toString()" @click.prevent="switchType('visit')"
+                :class="type === 'visit' ? 'bg-white dark:bg-slate-800 text-brand-800 dark:text-brand-200 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition">
+                <span>Monitoring Kunjungan</span>
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                    :class="type === 'visit' ? 'bg-brand-100 text-brand-800 dark:bg-brand-900/70 dark:text-brand-200' : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400'"
+                    x-text="typeCounts.visit"></span>
+            </a>
+            <a href="{{ route('public.monitoring.page', ['type' => 'booking'], false) }}" role="tab" :aria-selected="(type === 'booking').toString()" @click.prevent="switchType('booking')"
+                :class="type === 'booking' ? 'bg-white dark:bg-slate-800 text-gold-600 dark:text-gold-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition">
+                <span>Monitoring Peminjaman Gedung</span>
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                    :class="type === 'booking' ? 'bg-amber-100 text-gold-600 dark:bg-amber-950/70 dark:text-gold-400' : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400'"
+                    x-text="typeCounts.booking"></span>
+            </a>
+        </div>
+
+        <!-- Info singkat layanan aktif -->
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold"
+                :class="type === 'visit' ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200' : 'bg-amber-50 text-gold-600 dark:bg-amber-950/60 dark:text-gold-400'">
+                <span class="h-1.5 w-1.5 rounded-full" :class="type === 'visit' ? 'bg-brand-600 dark:bg-brand-400' : 'bg-gold-500'"></span>
+                <span x-text="type === 'visit' ? 'Jadwal Kunjungan' : 'Peminjaman Gedung'"></span>
+            </span>
+            <span class="text-slate-500 dark:text-slate-400" x-text="type === 'visit' ? 'Verifikasi oleh Petugas Layanan' : 'Verifikasi oleh Kasubbag Umpeg'"></span>
+        </div>
+
         <!-- Ringkasan status (klik untuk memfilter) -->
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button type="button" @click="toggleStatus('terlaksana')"
+                :aria-pressed="(status === 'terlaksana').toString()"
                 :class="status === 'terlaksana' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-300 dark:hover:border-emerald-700'"
                 class="rounded-2xl border bg-white dark:bg-slate-900 px-5 py-4 text-left shadow-sm transition">
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Terlaksana</p>
-                <p class="mt-1 text-3xl font-bold text-emerald-700 dark:text-emerald-400" x-text="summary.terlaksana"></p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Terlaksana</p>
+                    <span x-cloak x-show="status === 'terlaksana'" class="rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">Aktif</span>
+                </div>
+                <p class="mt-1 text-3xl font-bold text-emerald-700 dark:text-emerald-400" x-text="bucketCounts.terlaksana"></p>
             </button>
             <button type="button" @click="toggleStatus('menunggu')"
+                :aria-pressed="(status === 'menunggu').toString()"
                 :class="status === 'menunggu' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-amber-200/80 dark:border-amber-900/60 hover:border-amber-300 dark:hover:border-amber-700'"
                 class="rounded-2xl border bg-white dark:bg-slate-900 px-5 py-4 text-left shadow-sm transition">
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">Menunggu</p>
-                <p class="mt-1 text-3xl font-bold text-amber-700 dark:text-amber-400" x-text="summary.menunggu"></p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">Menunggu</p>
+                    <span x-cloak x-show="status === 'menunggu'" class="rounded-full bg-amber-100 dark:bg-amber-950 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">Aktif</span>
+                </div>
+                <p class="mt-1 text-3xl font-bold text-amber-700 dark:text-amber-400" x-text="bucketCounts.menunggu"></p>
             </button>
             <button type="button" @click="toggleStatus('tolak')"
+                :aria-pressed="(status === 'tolak').toString()"
                 :class="status === 'tolak' ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-rose-200/80 dark:border-rose-900/60 hover:border-rose-300 dark:hover:border-rose-700'"
                 class="rounded-2xl border bg-white dark:bg-slate-900 px-5 py-4 text-left shadow-sm transition">
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">Tolak</p>
-                <p class="mt-1 text-3xl font-bold text-rose-700 dark:text-rose-400" x-text="summary.tolak"></p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">Tolak</p>
+                    <span x-cloak x-show="status === 'tolak'" class="rounded-full bg-rose-100 dark:bg-rose-950 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300">Aktif</span>
+                </div>
+                <p class="mt-1 text-3xl font-bold text-rose-700 dark:text-rose-400" x-text="bucketCounts.tolak"></p>
             </button>
         </div>
 
-        <!-- Pencarian & tombol filter status saja -->
-        <form @submit.prevent="fetchItems()" class="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm sm:flex-row sm:items-center">
-            <div class="relative flex-1">
-                <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                </svg>
-                <input type="text" x-model="q" @input.debounce.350ms="fetchItems()" placeholder="Cari kode BK-/KJ-, nama instansi, atau nama kegiatan..."
-                    class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 pl-10 pr-10 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-brand-600 focus:bg-white dark:focus:bg-slate-800 focus:ring-brand-600 transition">
-                <button type="button" x-cloak x-show="q" @click="clearSearch()" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition" aria-label="Hapus pencarian">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                    </svg>
-                </button>
+        <!-- Toolbar filter status (tanpa bilah pencarian) -->
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+            <div class="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1" role="group" aria-label="Filter status">
+                <button type="button" @click="toggleStatus('terlaksana')"
+                    :aria-pressed="(status === 'terlaksana').toString()"
+                    :class="status === 'terlaksana' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+                    class="rounded-lg px-3.5 py-2 text-xs font-semibold transition">Terlaksana</button>
+                <button type="button" @click="toggleStatus('menunggu')"
+                    :aria-pressed="(status === 'menunggu').toString()"
+                    :class="status === 'menunggu' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+                    class="rounded-lg px-3.5 py-2 text-xs font-semibold transition">Menunggu</button>
+                <button type="button" @click="toggleStatus('tolak')"
+                    :aria-pressed="(status === 'tolak').toString()"
+                    :class="status === 'tolak' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+                    class="rounded-lg px-3.5 py-2 text-xs font-semibold transition">Tolak</button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <div class="inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1" role="group" aria-label="Filter status">
-                    <button type="button" @click="toggleStatus('terlaksana')"
-                        :class="status === 'terlaksana' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                        class="rounded-lg px-3.5 py-2 text-xs font-semibold transition">Terlaksana</button>
-                    <button type="button" @click="toggleStatus('menunggu')"
-                        :class="status === 'menunggu' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                        class="rounded-lg px-3.5 py-2 text-xs font-semibold transition">Menunggu</button>
-                    <button type="button" @click="toggleStatus('tolak')"
-                        :class="status === 'tolak' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                        class="rounded-lg px-3.5 py-2 text-xs font-semibold transition">Tolak</button>
-                </div>
-
-                <button type="button" x-cloak x-show="q || status" @click="resetFilters()" class="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
-                    Reset
+            <div class="flex flex-wrap items-center gap-3">
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Menampilkan <strong class="text-slate-800 dark:text-slate-100" x-text="displayedItems.length"></strong> pengajuan (<span x-text="activeStatusLabel"></span>)
+                </p>
+                <button type="button" x-cloak x-show="status" @click="resetFilters()" class="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                    Tampilkan Semua
                 </button>
             </div>
-        </form>
+        </div>
 
         <!-- Daftar progres pengajuan -->
         <div class="mt-5 space-y-3" :class="loading ? 'opacity-60 pointer-events-none transition' : 'transition'">
-            <template x-for="item in items" :key="item.id">
+            <template x-for="item in displayedItems" :key="item.id">
                 <article class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm hover:border-slate-300/80 dark:hover:border-slate-700 transition">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div class="min-w-0 flex-1">
@@ -177,12 +151,10 @@
                                 <span>Diajukan: <span x-text="item.submitted_at_label"></span></span>
                             </div>
 
-                            <template x-if="item.stage === 'rejected' && item.rejection_reason">
-                                <div class="mt-3 rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
-                                    <span class="font-semibold">Catatan Penolakan:</span>
-                                    <span x-text="item.rejection_reason"></span>
-                                </div>
-                            </template>
+                            <div x-show="item.stage === 'rejected' && Boolean(item.rejection_reason)" class="mt-3 rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
+                                <span class="font-semibold">Catatan Penolakan:</span>
+                                <span x-text="item.rejection_reason"></span>
+                            </div>
                         </div>
 
                         <!-- Stepper 3 tahap -->
@@ -205,8 +177,8 @@
                 </article>
             </template>
 
-            <div x-show="items.length === 0" class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                Tidak ada pengajuan yang sesuai dengan pencarian atau filter Anda.
+            <div x-show="!loading && displayedItems.length === 0" class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center text-sm text-slate-500 dark:text-slate-400"
+                x-text="type === 'visit' ? 'Belum ada data pengajuan kunjungan untuk status yang dipilih.' : 'Belum ada data pengajuan peminjaman gedung untuk status yang dipilih.'">
             </div>
         </div>
     </section>

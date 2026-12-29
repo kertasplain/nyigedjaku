@@ -11,30 +11,35 @@ class PublicMonitoringController extends Controller
 {
     public function page(Request $request, PublicDashboardService $dashboardService): View
     {
-        $q = trim((string) $request->query('q', ''));
+        $type = PublicDashboardService::normalizeMonitoringType($request->query('type'));
         $status = PublicDashboardService::normalizeMonitoringStatus($request->query('status')) ?? '';
 
         $monitoringItems = $dashboardService->searchMonitoring(
-            $q !== '' ? $q : null,
             null,
+            $type,
             $status !== '' ? $status : null,
         );
 
         return view('public.monitoring', [
             'monitoringItems' => $monitoringItems,
             'initialFilters' => [
-                'q' => $q,
+                'type' => $type,
                 'status' => $status,
             ],
+            'bucketCounts' => $dashboardService->getMonitoringBucketCounts($type),
+            'typeCounts' => $dashboardService->getMonitoringCountsByType(),
         ]);
     }
 
     public function index(Request $request, PublicDashboardService $dashboardService): JsonResponse
     {
+        $type = PublicDashboardService::normalizeMonitoringType($request->query('type'));
+        $status = PublicDashboardService::normalizeMonitoringStatus($request->query('status')) ?? '';
+
         $items = $dashboardService->searchMonitoring(
-            $request->query('q'),
             null,
-            $request->query('status'),
+            $type,
+            $status !== '' ? $status : null,
         );
 
         $counts = [
@@ -52,8 +57,12 @@ class PublicMonitoringController extends Controller
         }
 
         return response()->json([
+            'type' => $type,
+            'status' => $status,
             'items' => $items,
             'summary' => $counts,
+            'bucket_counts' => $dashboardService->getMonitoringBucketCounts($type),
+            'type_counts' => $dashboardService->getMonitoringCountsByType(),
         ]);
     }
 }

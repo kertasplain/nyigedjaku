@@ -35,6 +35,8 @@ class NotificationLog extends Model
 
     public const EVENT_TEST = 'test';
 
+    public const EVENT_SUBMISSION_LINK = 'submission_link';
+
     public const EVENTS = [
         self::EVENT_SUBMITTED,
         self::EVENT_SUBMITTED_VERIFIER,
@@ -49,6 +51,7 @@ class NotificationLog extends Model
         self::EVENT_CANCELLED_OFFICER,
         self::EVENT_CANCELLED_KABID,
         self::EVENT_REMINDER_H1,
+        self::EVENT_SUBMISSION_LINK,
         self::EVENT_TEST,
     ];
 
@@ -68,6 +71,7 @@ class NotificationLog extends Model
             self::EVENT_CANCELLED_OFFICER => 'Dibatalkan (Petugas Lapangan)',
             self::EVENT_CANCELLED_KABID => 'Dibatalkan (Kabid Perpustakaan)',
             self::EVENT_REMINDER_H1 => 'Pengingat H-1',
+            self::EVENT_SUBMISSION_LINK => 'Kirim Link Formulir (GOWA)',
             self::EVENT_TEST => 'Pesan Uji Gateway',
             default => $event,
         };

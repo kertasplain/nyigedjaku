@@ -49,6 +49,9 @@ return [
         'max_delay_seconds' => (int) env('WA_MAX_DELAY_SECONDS', 15),
         'rate_limit_per_minute' => (int) env('WA_RATE_LIMIT_PER_MINUTE', 5),
         'timeout' => (int) env('WA_TIMEOUT', 15),
+        'webhook_secret' => env('WA_WEBHOOK_SECRET'),
+        'webhook_keywords' => env('WA_WEBHOOK_KEYWORDS', 'ajukan,pengajuan,pinjam,peminjaman,kunjungan,formulir,form,daftar'),
+        'webhook_cooldown_seconds' => (int) env('WA_WEBHOOK_COOLDOWN_SECONDS', 120),
     ],
 
     'holidays' => [

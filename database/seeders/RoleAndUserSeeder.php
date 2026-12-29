@@ -17,6 +17,7 @@ class RoleAndUserSeeder extends Seeder
         $roleService->ensureSystemPermissions();
 
         $superadminRole = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+        $csRole = Role::firstOrCreate(['name' => 'cs', 'guard_name' => 'web']);
         $kasubbagRole = Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
         $petugasLayananRole = Role::firstOrCreate(['name' => 'petugas_layanan', 'guard_name' => 'web']);
         $kabidRole = Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
@@ -47,6 +48,17 @@ class RoleAndUserSeeder extends Seeder
             ]
         );
         $superadmin->syncRoles([$superadminRole]);
+
+        $csUser = User::firstOrCreate(
+            ['email' => 'cs@dispuspa.magelangkab.go.id'],
+            [
+                'name' => 'Customer Service DISPUSPA',
+                'password' => Hash::make('password'),
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ]
+        );
+        $csUser->syncRoles([$csRole]);
 
         $kasubbag = User::firstOrCreate(
             ['email' => 'kasubbag.umpeg@dispuspa.magelangkab.go.id'],

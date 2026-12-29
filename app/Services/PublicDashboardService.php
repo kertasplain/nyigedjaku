@@ -495,6 +495,17 @@ class PublicDashboardService
         return $items;
     }
 
+    public static function normalizeMonitoringType(?string $type): string
+    {
+        $value = mb_strtolower(trim((string) $type));
+
+        return match ($value) {
+            'booking', 'peminjaman', 'gedung' => 'booking',
+            'visit', 'kunjungan' => 'visit',
+            default => 'visit',
+        };
+    }
+
     public static function normalizeMonitoringStatus(?string $status): ?string
     {
         $value = mb_strtolower(trim((string) $status));
@@ -505,6 +516,84 @@ class PublicDashboardService
             'tolak', 'ditolak', 'rejected' => 'tolak',
             default => null,
         };
+    }
+
+    /**
+     * @return array{visit: int, booking: int}
+     */
+    public function getMonitoringCountsByType(): array
+    {
+        return [
+            'visit' => VisitSchedule::query()
+                ->whereIn('status', [
+                    VisitSchedule::STATUS_PENDING,
+                    VisitSchedule::STATUS_APPROVED,
+                    VisitSchedule::STATUS_REJECTED,
+                ])
+                ->count(),
+            'booking' => RoomBooking::query()
+                ->whereIn('status', [
+                    RoomBooking::STATUS_PENDING,
+                    RoomBooking::STATUS_APPROVED,
+                    RoomBooking::STATUS_REJECTED,
+                ])
+                ->count(),
+        ];
+    }
+
+    /**
+     * @return array{total: int, terlaksana: int, menunggu: int, tolak: int}
+     */
+    public function getMonitoringBucketCounts(string $type): array
+    {
+        $normalizedType = self::normalizeMonitoringType($type);
+        $today = now()->toDateString();
+
+        if ($normalizedType === 'booking') {
+            $base = RoomBooking::query();
+            $dateColumn = 'booking_date';
+            $pendingStatus = RoomBooking::STATUS_PENDING;
+            $approvedStatus = RoomBooking::STATUS_APPROVED;
+            $rejectedStatus = RoomBooking::STATUS_REJECTED;
+        } else {
+            $base = VisitSchedule::query();
+            $dateColumn = 'visit_date';
+            $pendingStatus = VisitSchedule::STATUS_PENDING;
+            $approvedStatus = VisitSchedule::STATUS_APPROVED;
+            $rejectedStatus = VisitSchedule::STATUS_REJECTED;
+        }
+
+        $tolak = (clone $base)
+            ->where('status', $rejectedStatus)
+            ->count();
+
+        $terlaksana = (clone $base)
+            ->where('status', $approvedStatus)
+            ->where(function ($sub) use ($today, $dateColumn): void {
+                $sub->whereNotNull('checked_in_at')
+                    ->orWhereNotNull('checked_out_at')
+                    ->orWhereDate($dateColumn, '<', $today);
+            })
+            ->count();
+
+        $menunggu = (clone $base)
+            ->where(function ($sub) use ($today, $pendingStatus, $approvedStatus, $dateColumn): void {
+                $sub->where('status', $pendingStatus)
+                    ->orWhere(function ($approved) use ($today, $approvedStatus, $dateColumn): void {
+                        $approved->where('status', $approvedStatus)
+                            ->whereNull('checked_in_at')
+                            ->whereNull('checked_out_at')
+                            ->whereDate($dateColumn, '>=', $today);
+                    });
+            })
+            ->count();
+
+        return [
+            'total' => $terlaksana + $menunggu + $tolak,
+            'terlaksana' => $terlaksana,
+            'menunggu' => $menunggu,
+            'tolak' => $tolak,
+        ];
     }
 
     /**

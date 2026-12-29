@@ -46,6 +46,7 @@ class SiteSettingService
             'footer_note' => 'Layanan publik transparan & terpadu.',
             'login_title' => 'Panel Internal DISPUSPA',
             'login_subtitle' => 'Kabupaten Magelang — Khusus Petugas & Verifikator Internal',
+            'wa_webhook_keywords' => (string) config('services.whatsapp.webhook_keywords', 'ajukan,pengajuan,pinjam,peminjaman,kunjungan,formulir,form,daftar'),
             'logo_path' => null,
             'logo_updated_at' => null,
         ];
@@ -142,6 +143,33 @@ class SiteSettingService
         $this->forgetCache();
 
         return $this->all();
+    }
+
+    public static function normalizeWebhookKeywords(string $raw): string
+    {
+        $parts = preg_split('/[,\r\n]+/', $raw) ?: [];
+        $normalized = [];
+
+        foreach ($parts as $part) {
+            $keyword = mb_strtolower(trim($part));
+            if ($keyword !== '' && ! in_array($keyword, $normalized, true)) {
+                $normalized[] = $keyword;
+            }
+        }
+
+        return implode(', ', $normalized);
+    }
+
+    public function getWebhookKeywords(): string
+    {
+        $stored = $this->loadStored();
+        $value = trim((string) ($stored['wa_webhook_keywords'] ?? ''));
+
+        if ($value !== '') {
+            return $value;
+        }
+
+        return trim((string) config('services.whatsapp.webhook_keywords', 'ajukan,pengajuan,pinjam,peminjaman,kunjungan,formulir,form,daftar'));
     }
 
     public function forgetCache(): void

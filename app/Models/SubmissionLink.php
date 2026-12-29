@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class SubmissionLink extends Model
 {
+    public const TYPE_ALL = 'all';
+
     public const TYPE_BOOKING = 'booking';
 
     public const TYPE_VISIT = 'visit';
 
     public const TYPES = [
+        self::TYPE_ALL,
         self::TYPE_BOOKING,
         self::TYPE_VISIT,
     ];
@@ -65,7 +68,11 @@ class SubmissionLink extends Model
 
     public function typeLabel(): string
     {
-        return $this->type === self::TYPE_BOOKING ? 'Peminjaman Gedung' : 'Jadwal Kunjungan';
+        return match ($this->type) {
+            self::TYPE_BOOKING => 'Peminjaman Gedung',
+            self::TYPE_VISIT => 'Jadwal Kunjungan',
+            default => 'Peminjaman Gedung / Kunjungan',
+        };
     }
 
     public function statusLabel(): string

@@ -50,17 +50,31 @@ class WhatsAppService
 
     public function extractPersonalPhone(?string $phone): string
     {
-        $normalized = $this->normalizePhone($phone);
+        $trimmed = trim((string) $phone);
 
-        if ($normalized === '' || str_contains($normalized, '@g.us')) {
+        if ($trimmed === '' || preg_match('/@(g\.us|broadcast|lid)$/i', $trimmed)) {
             return '';
         }
 
-        if (str_ends_with($normalized, '@s.whatsapp.net')) {
-            $normalized = substr($normalized, 0, -strlen('@s.whatsapp.net'));
+        if (preg_match('/@s\.whatsapp\.net$/i', $trimmed)) {
+            $trimmed = preg_replace('/@s\.whatsapp\.net$/i', '', $trimmed) ?? $trimmed;
+            $trimmed = preg_replace('/:\d+$/', '', $trimmed) ?? $trimmed;
         }
 
-        return preg_replace('/\D+/', '', $normalized) ?? '';
+        $digits = preg_replace('/\D+/', '', $trimmed) ?? '';
+        if ($digits === '') {
+            return '';
+        }
+
+        if (str_starts_with($digits, '0')) {
+            return '62'.substr($digits, 1);
+        }
+
+        if (str_starts_with($digits, '8')) {
+            return '62'.$digits;
+        }
+
+        return $digits;
     }
 
     public function buildWaMeUrl(?string $phone, string $message): string
@@ -75,13 +89,9 @@ class WhatsAppService
         return "https://wa.me/?text={$encoded}";
     }
 
-    public function resolvePublicContactPhone(string $serviceType): string
+    public function resolvePublicContactPhone(string $serviceType = SubmissionLink::TYPE_ALL): string
     {
-        $roleCandidates = $serviceType === SubmissionLink::TYPE_VISIT
-            ? ['petugas_layanan', 'superadmin']
-            : ['kasubbag_umpeg', 'superadmin'];
-
-        foreach ($roleCandidates as $role) {
+        foreach (['cs', 'superadmin'] as $role) {
             foreach ($this->getActiveUserPhones([$role]) as $phone) {
                 $personal = $this->extractPersonalPhone($phone);
                 if ($personal !== '') {
@@ -98,19 +108,19 @@ class WhatsAppService
         return $this->extractPersonalPhone((string) config('services.whatsapp.admin_phone'));
     }
 
-    public function buildPublicInquiryWaUrl(string $serviceType, ?string $roomName = null, ?string $date = null): string
+    public function buildPublicInquiryWaUrl(string $serviceType = SubmissionLink::TYPE_ALL, ?string $roomName = null, ?string $date = null): string
     {
         $appName = (string) app(SiteSettingService::class)->get('app_name', 'DISPUSPA Kabupaten Magelang');
         $phone = $this->resolvePublicContactPhone($serviceType);
 
         if ($serviceType === SubmissionLink::TYPE_VISIT) {
-            $greeting = 'Halo Petugas Layanan '.$appName.', saya ingin mengajukan *Jadwal Kunjungan*.';
+            $greeting = 'Halo Customer Service '.$appName.', saya ingin mengajukan *Jadwal Kunjungan*.';
             if ($date) {
                 $greeting .= "\nRencana tanggal: {$date}";
             }
             $greeting .= "\nMohon informasi ketersediaan jadwal serta tautan formulir pengajuan. Terima kasih.";
-        } else {
-            $greeting = 'Halo Kasubbag Umpeg '.$appName.', saya ingin mengajukan *Peminjaman Gedung*.';
+        } elseif ($serviceType === SubmissionLink::TYPE_BOOKING) {
+            $greeting = 'Halo Customer Service '.$appName.', saya ingin mengajukan *Peminjaman Gedung*.';
             if ($roomName) {
                 $greeting .= "\nRuangan yang diminati: {$roomName}";
             }
@@ -118,27 +128,75 @@ class WhatsAppService
                 $greeting .= "\nRencana tanggal: {$date}";
             }
             $greeting .= "\nMohon informasi ketersediaan ruangan serta tautan formulir pengajuan. Terima kasih.";
+        } else {
+            $greeting = 'Halo Customer Service '.$appName.', saya ingin mengajukan *Peminjaman Gedung / Jadwal Kunjungan*.';
+            if ($date) {
+                $greeting .= "\nRencana tanggal: {$date}";
+            }
+            $greeting .= "\nMohon informasi ketersediaan serta tautan formulir pengajuan. Terima kasih.";
         }
 
         return $this->buildWaMeUrl($phone, $greeting);
     }
 
-    public function buildSubmissionLinkWaUrl(SubmissionLink $link): string
+    public function buildSubmissionLinkMessage(SubmissionLink $link): string
     {
         $appName = (string) app(SiteSettingService::class)->get('app_name', 'DISPUSPA Kabupaten Magelang');
         $institutionName = (string) app(SiteSettingService::class)->get('institution_full_name', 'DISPUSPA Kabupaten Magelang');
         $recipient = $link->recipient_name ? "Bapak/Ibu {$link->recipient_name}" : 'Bapak/Ibu';
         $expiry = $link->expires_at?->translatedFormat('d F Y, H:i').' WIB';
 
-        $message = "Yth. {$recipient},\n\n"
+        return "Yth. {$recipient},\n\n"
             ."Berikut adalah tautan formulir pengajuan *{$link->typeLabel()}* pada {$appName}:\n"
             .$link->publicUrl()."\n\n"
             .'Mohon lengkapi data serta unggah surat permohonan (PDF/JPG/PNG, maks. 3 MB).'
             .($expiry ? "\nTautan berlaku hingga: *{$expiry}* (sekali pakai)." : '')
             .($link->notes ? "\nCatatan petugas: {$link->notes}" : '')
             ."\n\nTerima kasih.\n— {$institutionName}";
+    }
 
-        return $this->buildWaMeUrl($link->recipient_phone, $message);
+    public function buildSubmissionLinkWaUrl(SubmissionLink $link): string
+    {
+        return $this->buildWaMeUrl($link->recipient_phone, $this->buildSubmissionLinkMessage($link));
+    }
+
+    /**
+     * @return array{ok: bool, log: NotificationLog|null, status: int|null, response: string}
+     */
+    public function sendSubmissionLinkViaGowa(SubmissionLink $link, ?string $recipientPhone = null): array
+    {
+        $phone = $this->extractPersonalPhone($recipientPhone ?? $link->recipient_phone);
+
+        if ($phone === '') {
+            return [
+                'ok' => false,
+                'log' => null,
+                'status' => null,
+                'response' => 'Nomor WhatsApp tujuan tidak valid.',
+            ];
+        }
+
+        $this->reserveNextSendSlot();
+
+        $log = NotificationLog::query()->create([
+            'notifiable_type' => SubmissionLink::class,
+            'notifiable_id' => $link->id,
+            'recipient_phone' => $phone,
+            'event' => NotificationLog::EVENT_SUBMISSION_LINK,
+            'message' => $this->buildSubmissionLinkMessage($link),
+            'status' => NotificationLog::STATUS_PENDING,
+            'scheduled_at' => now(),
+        ]);
+
+        $statusCode = $this->sendLog($log);
+        $log->refresh();
+
+        return [
+            'ok' => $log->status === NotificationLog::STATUS_SENT,
+            'log' => $log,
+            'status' => $statusCode,
+            'response' => (string) ($log->response_body ?? ''),
+        ];
     }
 
     public function resolveEndpoint(?string $driver = null, ?string $apiUrl = null): string

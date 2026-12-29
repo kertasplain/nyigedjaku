@@ -55,10 +55,53 @@ class SubmissionLinkController extends Controller
     {
         $link = $this->submissionLinkService->generate($request->validated(), $request->user());
 
-        return redirect()
+        $redirect = redirect()
             ->route('admin.submission-links.index', ['type' => $link->type])
-            ->with('generated_link_id', $link->id)
-            ->with('success', "Link formulir {$link->typeLabel()} berhasil dibuat dan siap dikirim ke pengaju.");
+            ->with('generated_link_id', $link->id);
+
+        if ($link->recipient_phone && $request->boolean('send_via_gowa', true)) {
+            $result = $this->whatsAppService->sendSubmissionLinkViaGowa($link);
+
+            if ($result['ok']) {
+                return $redirect->with(
+                    'success',
+                    "Link formulir {$link->typeLabel()} berhasil dibuat dan otomatis dikirim ke WhatsApp {$link->recipient_phone} melalui GOWA."
+                );
+            }
+
+            return $redirect->with(
+                'error',
+                "Link formulir berhasil dibuat, namun pengiriman otomatis via GOWA gagal ({$result['response']}). Anda tetap dapat menyalin link atau mengirim via wa.me."
+            );
+        }
+
+        return $redirect->with('success', "Link formulir {$link->typeLabel()} berhasil dibuat dan siap dikirim ke pengaju.");
+    }
+
+    public function sendViaGowa(Request $request, SubmissionLink $submissionLink): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->canGenerateSubmissionLinks(), 403);
+
+        if (! $user->hasRole('superadmin') && ! in_array($submissionLink->type, $user->allowedSubmissionLinkTypes(), true)) {
+            abort(403);
+        }
+
+        if (! $submissionLink->isUsable()) {
+            return back()->with('error', 'Link formulir sudah digunakan atau kedaluwarsa.');
+        }
+
+        if (! $submissionLink->recipient_phone) {
+            return back()->with('error', 'Nomor WhatsApp pengaju belum diisi pada link ini.');
+        }
+
+        $result = $this->whatsAppService->sendSubmissionLinkViaGowa($submissionLink);
+
+        if ($result['ok']) {
+            return back()->with('success', "Link formulir berhasil dikirim ke WhatsApp {$submissionLink->recipient_phone} melalui GOWA.");
+        }
+
+        return back()->with('error', "Gagal mengirim link via GOWA ({$result['response']}).");
     }
 
     public function destroy(Request $request, SubmissionLink $submissionLink): RedirectResponse

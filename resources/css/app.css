@@ -12,7 +12,7 @@
     input:focus-visible,
     select:focus-visible,
     textarea:focus-visible {
-        @apply outline-none ring-2 ring-brand-500/40 ring-offset-1;
+        @apply outline-none ring-2 ring-brand-500/40 ring-offset-1 dark:ring-offset-slate-900;
     }
 }
 
@@ -328,6 +328,15 @@ html.dark .internal-main input[type="file"] {
     background-color: #0f172a;
     border-color: #334155;
     color: #cbd5e1;
+}
+
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f1f5f9;
+    -webkit-box-shadow: 0 0 0 1000px #1e293b inset;
+    box-shadow: 0 0 0 1000px #1e293b inset;
+    transition: background-color 9999s ease-in-out 0s;
 }
 
 @media (max-width: 640px) {

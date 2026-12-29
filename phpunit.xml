@@ -33,5 +33,6 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="HOLIDAYS_REMOTE_ENABLED" value="false"/>
+        <env name="WA_ENABLED" value="false"/>
     </php>
 </phpunit>

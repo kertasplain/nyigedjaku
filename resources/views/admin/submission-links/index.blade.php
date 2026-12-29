@@ -25,9 +25,17 @@
                     <span x-show="!copied">Salin Link</span>
                     <span x-cloak x-show="copied">Tersalin!</span>
                 </button>
+                @if ($generatedLink->recipient_phone && $generatedLink->isUsable())
+                    <form method="POST" action="{{ route('admin.submission-links.send-wa', $generatedLink) }}" class="inline">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800 whitespace-nowrap transition">
+                            Kirim via GOWA
+                        </button>
+                    </form>
+                @endif
                 <a href="{{ $whatsAppService->buildSubmissionLinkWaUrl($generatedLink) }}" target="_blank" rel="noopener"
                     class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap transition">
-                    Kirim via WhatsApp &nearr;
+                    Kirim via wa.me &nearr;
                 </a>
             </div>
         </div>
@@ -37,7 +45,7 @@
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div class="mb-4">
             <h2 class="text-base font-bold text-slate-900">Buat Link Formulir Baru</h2>
-            <p class="text-xs text-slate-500">Formulir pengajuan tidak ditampilkan di halaman depan. Buat tautan khusus di sini lalu kirimkan ke calon pengaju melalui WhatsApp (<span class="font-mono">wa.me</span>).</p>
+            <p class="text-xs text-slate-500">Formulir pengajuan tidak ditampilkan di halaman depan. Customer Service / petugas dapat membuat tautan formulir terpadu (dengan pilihan Peminjaman Gedung atau Kunjungan) di sini lalu mengirimkannya ke pengaju melalui WhatsApp (<span class="font-mono">wa.me</span>).</p>
         </div>
 
         <form method="POST" action="{{ route('admin.submission-links.store') }}" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -45,6 +53,9 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-700">Jenis Formulir *</label>
                 <select name="type" required class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
+                    @if (in_array('all', $allowedTypes, true))
+                        <option value="all" @selected(old('type', $defaultType) === 'all')>Formulir Terpadu (Peminjaman / Kunjungan)</option>
+                    @endif
                     @if (in_array('booking', $allowedTypes, true))
                         <option value="booking" @selected(old('type', $defaultType) === 'booking')>Peminjaman Gedung</option>
                     @endif
@@ -76,6 +87,12 @@
                 <label class="block text-xs font-semibold text-slate-700">Catatan untuk Pengaju (opsional)</label>
                 <input type="text" name="notes" value="{{ old('notes') }}" placeholder="Contoh: Jadwal tanggal 20 Mei tersedia, mohon siapkan surat bertanda tangan."
                     class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
+                <label class="mt-2.5 inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <input type="hidden" name="send_via_gowa" value="0">
+                    <input type="checkbox" name="send_via_gowa" value="1" @checked(old('send_via_gowa', '1') == '1')
+                        class="rounded border-slate-300 text-brand-700 focus:ring-brand-600">
+                    <span>Kirim otomatis ke WhatsApp pengaju via GOWA (jika nomor WA diisi)</span>
+                </label>
             </div>
             <div class="flex items-end">
                 <button type="submit" class="w-full rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 transition">
@@ -105,8 +122,13 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($links as $item)
                         <tr x-data="{ copied: false }">
-                            <td class="px-4 py-3 font-semibold {{ $item->type === 'booking' ? 'text-gold-600' : 'text-brand-700' }} whitespace-nowrap">
+                            <td class="px-4 py-3 font-semibold whitespace-nowrap {{ $item->type === 'booking' ? 'text-gold-600' : ($item->type === 'visit' ? 'text-brand-700' : 'text-emerald-700') }}">
                                 {{ $item->typeLabel() }}
+                                @if ($item->isUsed() && $item->submitted_type)
+                                    <p class="mt-0.5 text-[11px] font-medium text-slate-500">
+                                        Diisi: {{ $item->submitted_type === \App\Models\RoomBooking::class ? 'Peminjaman Gedung' : 'Jadwal Kunjungan' }}
+                                    </p>
+                                @endif
                             </td>
                             <td class="px-4 py-3">
                                 <p class="font-medium text-slate-900">{{ $item->recipient_name ?: '-' }}</p>
@@ -127,7 +149,7 @@
                                 {{ $item->expires_at?->translatedFormat('d M Y, H:i') ?? 'Tidak terbatas' }}
                             </td>
                             <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
-                                {{ $item->creator?->name ?? '-' }}
+                                {{ $item->creator?->name ?? 'Otomatis (Publik / GOWA)' }}
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                                 @if ($item->isUsable())
@@ -137,9 +159,17 @@
                                         <span x-show="!copied">Salin</span>
                                         <span x-cloak x-show="copied">Tersalin!</span>
                                     </button>
+                                    @if ($item->recipient_phone)
+                                        <form method="POST" action="{{ route('admin.submission-links.send-wa', $item) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="inline-flex rounded bg-brand-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-800">
+                                                Kirim GOWA
+                                            </button>
+                                        </form>
+                                    @endif
                                     <a href="{{ $whatsAppService->buildSubmissionLinkWaUrl($item) }}" target="_blank" rel="noopener"
                                         class="inline-flex rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
-                                        Kirim WA
+                                        wa.me
                                     </a>
                                     <form method="POST" action="{{ route('admin.submission-links.destroy', $item) }}" class="inline" onsubmit="return confirm('Hapus link formulir ini?')">
                                         @csrf

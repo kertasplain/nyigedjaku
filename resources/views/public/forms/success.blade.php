@@ -21,7 +21,7 @@
         </p>
 
         <div class="mt-6 flex flex-wrap justify-center gap-3">
-            <a href="{{ route('public.monitoring.page', ['status' => 'menunggu']) }}" class="rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 transition">
+            <a href="{{ route('public.monitoring.page', ['type' => $type, 'status' => 'menunggu']) }}" class="rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 transition">
                 Pantau Pengajuanmu &rarr;
             </a>
             <a href="{{ route('public.dashboard') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">

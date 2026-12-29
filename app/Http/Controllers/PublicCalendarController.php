@@ -6,6 +6,7 @@ use App\Services\PublicDashboardService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Throwable;
 
 class PublicCalendarController extends Controller
 {
@@ -15,18 +16,18 @@ class PublicCalendarController extends Controller
     {
         [$start, $end] = $this->resolveRange($request);
 
-        return response()->json(
-            $this->dashboardService->getVisitEventsForRange($start, $end)
-        );
+        return response()
+            ->json($this->dashboardService->getVisitEventsForRange($start, $end))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function bookings(Request $request): JsonResponse
     {
         [$start, $end] = $this->resolveRange($request);
 
-        return response()->json(
-            $this->dashboardService->getBookingEventsForRange($start, $end)
-        );
+        return response()
+            ->json($this->dashboardService->getBookingEventsForRange($start, $end))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     /**
@@ -34,14 +35,40 @@ class PublicCalendarController extends Controller
      */
     private function resolveRange(Request $request): array
     {
-        $start = $request->filled('start')
-            ? Carbon::parse((string) $request->query('start'))
-            : now()->startOfMonth();
+        $start = $this->parseDateParam(
+            $request->query('start'),
+            now()->startOfMonth()
+        );
 
-        $end = $request->filled('end')
-            ? Carbon::parse((string) $request->query('end'))
-            : $start->copy()->endOfMonth();
+        $end = $this->parseDateParam(
+            $request->query('end'),
+            $start->copy()->endOfMonth()
+        );
+
+        if ($end->lt($start)) {
+            $end = $start->copy()->endOfMonth();
+        }
 
         return [$start, $end];
+    }
+
+    private function parseDateParam(?string $value, Carbon $fallback): Carbon
+    {
+        $trimmed = trim((string) $value);
+        if ($trimmed === '') {
+            return $fallback;
+        }
+
+        if (preg_match('/^(\d{4}-\d{2}-\d{2})/', $trimmed, $matches)) {
+            return Carbon::createFromFormat('Y-m-d', $matches[1])->startOfDay();
+        }
+
+        $normalized = preg_replace('/T(\d{2}:\d{2}:\d{2})\s+(\d{2}:\d{2})$/', 'T$1+$2', $trimmed) ?? $trimmed;
+
+        try {
+            return Carbon::parse($normalized)->startOfDay();
+        } catch (Throwable) {
+            return $fallback;
+        }
     }
 }

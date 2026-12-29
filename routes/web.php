@@ -40,6 +40,7 @@ Route::get('/monitoring', [PublicMonitoringController::class, 'page'])->name('pu
 Route::get('/monitoring/pengajuan', [PublicMonitoringController::class, 'index'])->name('public.monitoring.index');
 Route::get('/testimoni', [PublicTestimonialController::class, 'index'])->name('public.testimonials.page');
 Route::get('/faq', [PublicFaqController::class, 'index'])->name('public.faqs.page');
+Route::post('/pengajuan/kirim-link', [PublicSubmissionController::class, 'requestLink'])->middleware('throttle:6,1')->name('public.submission.request-link');
 Route::get('/formulir/{token}', [PublicSubmissionController::class, 'showForm'])->name('public.submission.form');
 Route::post('/formulir/{token}', [PublicSubmissionController::class, 'submitForm'])->name('public.submission.token.store');
 Route::get('/formulir/{token}/selesai', [PublicSubmissionController::class, 'success'])->name('public.submission.success');
@@ -89,10 +90,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     });
 
-    // Link formulir pengajuan khusus petugas (bukan Kabid Perpustakaan read-only — dicek juga di controller)
-    Route::middleware(['auth', 'active', 'role_or_permission:superadmin|kasubbag_umpeg|petugas_layanan|petugas_lapangan|bookings.view|bookings.verify|visits.view|visits.verify|attendance.record'])->group(function () {
+    // Link formulir pengajuan khusus petugas & CS (bukan Kabid Perpustakaan read-only — dicek juga di controller)
+    Route::middleware(['auth', 'active', 'role_or_permission:superadmin|cs|kasubbag_umpeg|petugas_layanan|petugas_lapangan|submission_links.manage|bookings.view|bookings.verify|visits.view|visits.verify|attendance.record'])->group(function () {
         Route::get('submission-links', [SubmissionLinkController::class, 'index'])->name('submission-links.index');
         Route::post('submission-links', [SubmissionLinkController::class, 'store'])->name('submission-links.store');
+        Route::post('submission-links/{submissionLink}/send-wa', [SubmissionLinkController::class, 'sendViaGowa'])->name('submission-links.send-wa');
         Route::delete('submission-links/{submissionLink}', [SubmissionLinkController::class, 'destroy'])->name('submission-links.destroy');
     });
 
@@ -114,6 +116,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             ->except(['show']);
 
         Route::get('notifications', [NotificationLogController::class, 'index'])->name('notifications.index');
+        Route::put('notifications/webhook-keywords', [NotificationLogController::class, 'updateWebhookKeywords'])->name('notifications.webhook-keywords.update');
         Route::post('notifications/test', [NotificationLogController::class, 'sendTest'])->name('notifications.test');
         Route::post('notifications/{notification}/retry', [NotificationLogController::class, 'retry'])->name('notifications.retry');
 

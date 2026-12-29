@@ -14,7 +14,7 @@ class SubmissionLinkService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function generate(array $data, User $actor): SubmissionLink
+    public function generate(array $data, ?User $actor = null): SubmissionLink
     {
         do {
             $token = Str::random(40);
@@ -25,12 +25,12 @@ class SubmissionLinkService
 
         return SubmissionLink::query()->create([
             'token' => $token,
-            'type' => (string) $data['type'],
+            'type' => (string) ($data['type'] ?? SubmissionLink::TYPE_ALL),
             'recipient_name' => filled($data['recipient_name'] ?? null) ? trim((string) $data['recipient_name']) : null,
             'recipient_phone' => $phone !== '' ? $phone : null,
             'notes' => filled($data['notes'] ?? null) ? trim((string) $data['notes']) : null,
             'expires_at' => now()->addHours($expiresInHours),
-            'created_by' => $actor->id,
+            'created_by' => $actor?->id,
         ]);
     }
 

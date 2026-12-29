@@ -3,90 +3,26 @@
 @section('title', $siteSettings['app_name'].' — '.$siteSettings['app_tagline'])
 
 @section('content')
-<div x-data="{
-    tab: '{{ request('tab') === 'bookings' ? 'bookings' : 'visits' }}',
-    selectedEvent: null,
-    selectedDateInquiry: null,
-    visitCalendar: null,
-    bookingCalendar: null,
-    visitCalendarLoading: true,
-    bookingCalendarLoading: false,
-    todayStr: @js(now()->toDateString()),
-    visitWaPhone: @js($visitWaPhone),
-    bookingWaPhone: @js($bookingWaPhone),
-    appName: @js($siteSettings['app_name']),
-    async init() {
-        await this.$nextTick();
-        try {
-            this.visitCalendar = await window.initDispuspaCalendar(
-                'calendar-visits',
-                '{{ route('public.calendar.visits') }}',
-                {
-                    onEventClick: (event) => this.openEvent(event),
-                    onDateClick: (dateStr) => this.openDateInquiry('visit', dateStr),
-                }
-            );
-        } finally {
-            this.visitCalendarLoading = false;
-        }
-        if (this.tab === 'bookings') {
-            await this.ensureBookingCalendar();
-        }
-    },
-    async switchTab(next) {
-        this.tab = next;
-        await this.$nextTick();
-        if (next === 'visits' && this.visitCalendar) {
-            this.visitCalendar.updateSize();
-        }
-        if (next === 'bookings') {
-            await this.ensureBookingCalendar();
-        }
-    },
-    async ensureBookingCalendar() {
-        if (!this.bookingCalendar) {
-            this.bookingCalendarLoading = true;
-            try {
-                this.bookingCalendar = await window.initDispuspaCalendar(
-                    'calendar-bookings',
-                    '{{ route('public.calendar.bookings') }}',
-                    {
-                        onEventClick: (event) => this.openEvent(event),
-                        onDateClick: (dateStr) => this.openDateInquiry('booking', dateStr),
-                    }
-                );
-            } finally {
-                this.bookingCalendarLoading = false;
-            }
-        } else {
-            this.bookingCalendar.updateSize();
-        }
-    },
-    openDateInquiry(serviceType, dateStr) {
-        if (!dateStr || dateStr < this.todayStr) {
-            return;
-        }
-        const isVisit = serviceType === 'visit';
-        const phone = isVisit ? this.visitWaPhone : this.bookingWaPhone;
-        const message = isVisit
-            ? `Halo Petugas Layanan ${this.appName}, saya ingin mengajukan *Jadwal Kunjungan*.\nRencana tanggal: ${dateStr}\nMohon informasi ketersediaan jadwal serta tautan formulir pengajuan. Terima kasih.`
-            : `Halo Kasubbag Umpeg ${this.appName}, saya ingin mengajukan *Peminjaman Gedung*.\nRencana tanggal: ${dateStr}\nMohon informasi ketersediaan ruangan serta tautan formulir pengajuan. Terima kasih.`;
-        const base = phone ? `https://wa.me/${phone}` : 'https://wa.me/';
+@php
+    $dashboardInitialState = [
+        'tab' => request('tab') === 'bookings' ? 'bookings' : 'visits',
+        'todayStr' => now()->toDateString(),
+        'visitCalendarUrl' => route('public.calendar.visits', [], false),
+        'bookingCalendarUrl' => route('public.calendar.bookings', [], false),
+        'visitWaPhone' => $visitWaPhone,
+        'bookingWaPhone' => $bookingWaPhone,
+        'csWaUrl' => $csWaUrl,
+        'requestLinkUrl' => route('public.submission.request-link', [], false),
+        'visitOfficerLabel' => 'Customer Service',
+        'bookingOfficerLabel' => 'Customer Service',
+        'appName' => $siteSettings['app_name'],
+        'initialVisitEvents' => $initialVisitEvents,
+        'initialBookingEvents' => $initialBookingEvents,
+    ];
+@endphp
+<script id="dashboard-initial-state" type="application/json">@json($dashboardInitialState)</script>
 
-        this.selectedDateInquiry = {
-            serviceLabel: isVisit ? 'Jadwal Kunjungan' : 'Peminjaman Gedung',
-            officerLabel: isVisit ? 'Petugas Layanan' : 'Kasubbag Umpeg',
-            date: dateStr,
-            waUrl: `${base}?text=${encodeURIComponent(message)}`,
-        };
-    },
-    openEvent(event) {
-        this.selectedEvent = {
-            title: event.title,
-            ...event.extendedProps,
-        };
-    }
-}">
+<div x-data="dispuspaDashboard('dashboard-initial-state')">
     <!-- Hero -->
     <section class="relative overflow-hidden border-b border-slate-200/70 dark:border-slate-800 bg-gradient-to-b from-brand-50/80 via-white to-slate-50 dark:from-brand-950/50 dark:via-slate-950 dark:to-slate-950">
         <div class="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
@@ -105,18 +41,12 @@
                 </p>
 
                 <div class="mt-8 flex flex-wrap gap-3">
-                    <a href="{{ $visitWaUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-800 transition">
+                    <button type="button" @click="openWaRequestModal()" class="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-800 transition">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
                         </svg>
-                        Ajukan Kunjungan via WhatsApp
-                    </a>
-                    <a href="{{ $bookingWaUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-sm hover:bg-gold-400 transition">
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75" />
-                        </svg>
-                        Ajukan Peminjaman via WhatsApp
-                    </a>
+                        Ajukan via Whatsapp
+                    </button>
                     <a href="{{ route('public.monitoring.page') }}" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100 shadow-sm hover:border-brand-400 dark:hover:border-brand-500 hover:text-brand-800 dark:hover:text-brand-200 transition">
                         Pantau Pengajuanmu &rarr;
                     </a>
@@ -131,7 +61,7 @@
                     <span class="hidden sm:inline text-slate-300 dark:text-slate-600">&rarr;</span>
                     <div class="inline-flex items-center gap-2">
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-900/70 text-[11px] font-bold text-brand-800 dark:text-brand-200">2</span>
-                        <span class="font-medium">Hubungi Petugas via WhatsApp</span>
+                        <span class="font-medium">Terima Link Formulir via WhatsApp (GOWA)</span>
                     </div>
                     <span class="hidden sm:inline text-slate-300 dark:text-slate-600">&rarr;</span>
                     <div class="inline-flex items-center gap-2">
@@ -245,6 +175,10 @@
                     </svg>
                     <span>Memuat kalender kunjungan...</span>
                 </div>
+                <div x-cloak x-show="visitCalendarError" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200">
+                    <span x-text="visitCalendarError"></span>
+                    <button type="button" @click="reloadCalendar('visits')" class="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 transition">Coba Lagi</button>
+                </div>
                 <div id="calendar-visits"></div>
             </div>
 
@@ -270,10 +204,6 @@
                         <p class="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-4 text-center text-sm text-slate-500 dark:text-slate-400">Belum ada jadwal kunjungan mendatang.</p>
                     @endforelse
                 </div>
-
-                <a href="{{ $visitWaUrl }}" target="_blank" rel="noopener" class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 transition">
-                    Hubungi Petugas via WA &nearr;
-                </a>
             </div>
         </div>
 
@@ -310,11 +240,6 @@
                                     @endforeach
                                 </div>
                             @endif
-                            <div class="mt-auto pt-4">
-                                <a href="{{ $roomWaUrls[$room->id] }}" target="_blank" rel="noopener" class="inline-flex w-full items-center justify-center rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/40 px-3 py-2 text-xs font-semibold text-gold-600 dark:text-gold-400 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 transition">
-                                    Ajukan Ruangan via WA &nearr;
-                                </a>
-                            </div>
                         </div>
                     </div>
                 @empty
@@ -333,9 +258,6 @@
                             <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-rose-700"></span> Tutup / Libur Nasional</span>
                         </div>
                     </div>
-                    <a href="{{ $bookingWaUrl }}" target="_blank" rel="noopener" class="rounded-xl bg-gold-600 px-4 py-2 text-sm font-semibold text-white hover:bg-gold-500 transition">
-                        Ajukan Peminjaman via WA &nearr;
-                    </a>
                 </div>
                 <div x-show="bookingCalendarLoading" class="flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400">
                     <svg class="h-5 w-5 animate-spin text-gold-600 dark:text-gold-400" fill="none" viewBox="0 0 24 24">
@@ -343,6 +265,10 @@
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                     </svg>
                     <span>Memuat kalender peminjaman...</span>
+                </div>
+                <div x-cloak x-show="bookingCalendarError" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200">
+                    <span x-text="bookingCalendarError"></span>
+                    <button type="button" @click="reloadCalendar('bookings')" class="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 transition">Coba Lagi</button>
                 </div>
                 <div id="calendar-bookings"></div>
             </div>
@@ -400,26 +326,55 @@
         </div>
     </div>
 
-    <!-- Date Inquiry via WhatsApp Modal -->
-    <div x-cloak x-show="selectedDateInquiry" x-transition.opacity.duration.150ms @click.self="selectedDateInquiry = null" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 dark:bg-slate-950/70 backdrop-blur-[2px] p-4" @keydown.escape.window="selectedDateInquiry = null">
+    <!-- Auto-Send Form Link via GOWA Modal -->
+    <div x-cloak x-show="waModalOpen" x-transition.opacity.duration.150ms @click.self="closeWaRequestModal()" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 dark:bg-slate-950/70 backdrop-blur-[2px] p-4" @keydown.escape.window="closeWaRequestModal()">
         <div class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl">
             <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
                 <div>
-                    <h3 class="text-base font-bold text-slate-900 dark:text-white" x-text="'Ajukan ' + (selectedDateInquiry?.serviceLabel || '')"></h3>
-                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Rencana tanggal: <strong class="text-slate-700 dark:text-slate-200" x-text="selectedDateInquiry?.date"></strong></p>
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Ajukan via Whatsapp</h3>
+                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Masukkan nama dan nomor WhatsApp aktif. Sistem akan otomatis membuat dan mengirim tautan formulir pengajuan melalui GOWA.</p>
+                    <p x-cloak x-show="waPreferredDate" class="mt-2 inline-flex rounded-full bg-brand-50 dark:bg-brand-900/50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-200">
+                        Rencana tanggal: <span class="ml-1" x-text="waPreferredDate"></span>
+                    </p>
                 </div>
-                <button type="button" @click="selectedDateInquiry = null" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Tutup">&times;</button>
+                <button type="button" @click="closeWaRequestModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200" aria-label="Tutup">&times;</button>
             </div>
-            <div class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Untuk mengajukan jadwal, silakan hubungi <strong class="text-slate-900 dark:text-white" x-text="selectedDateInquiry?.officerLabel"></strong> melalui WhatsApp. Petugas akan mengonfirmasi ketersediaan dan mengirimkan tautan formulir pengajuan khusus kepada Anda.
-            </div>
-            <div class="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 px-6 py-3">
-                <button type="button" @click="selectedDateInquiry = null" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">Batal</button>
-                <a :href="selectedDateInquiry?.waUrl" target="_blank" rel="noopener" @click="selectedDateInquiry = null"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition">
-                    Hubungi via WhatsApp &nearr;
-                </a>
-            </div>
+
+            <form @submit.prevent="submitWaRequest()" class="px-6 py-4 space-y-4">
+                <div x-cloak x-show="waSuccess" class="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/50 px-3.5 py-3 text-xs text-emerald-800 dark:text-emerald-200 leading-relaxed" x-text="waSuccess"></div>
+
+                <div x-cloak x-show="waError" class="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-3 text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
+                    <p x-text="waError"></p>
+                    <a :href="csWaUrl" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 font-semibold underline hover:text-rose-900 dark:hover:text-rose-100">
+                        Hubungi Customer Service via wa.me &nearr;
+                    </a>
+                </div>
+
+                <div>
+                    <label for="wa_request_name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Nama / Instansi *</label>
+                    <input id="wa_request_name" type="text" x-model="waName" required maxlength="255" placeholder="Contoh: Ibu Rina / SDN 1 Mungkid"
+                        class="mt-1 w-full rounded-lg border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 text-sm focus:border-brand-600 focus:ring-brand-600">
+                </div>
+
+                <div>
+                    <label for="wa_request_phone" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Nomor WhatsApp *</label>
+                    <input id="wa_request_phone" type="tel" x-model="waPhone" required maxlength="30" placeholder="0812xxxxxxxx"
+                        class="mt-1 w-full rounded-lg border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 text-sm focus:border-brand-600 focus:ring-brand-600">
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+                    <a href="{{ $csWaUrl }}" target="_blank" rel="noopener" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-brand-700 dark:hover:text-brand-300 hover:underline">
+                        Atau chat CS via wa.me &nearr;
+                    </a>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="closeWaRequestModal()" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">Tutup</button>
+                        <button type="submit" :disabled="waSubmitting" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition">
+                            <span x-show="!waSubmitting">Kirim Link via WA</span>
+                            <span x-cloak x-show="waSubmitting">Mengirim via GOWA...</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 </div>

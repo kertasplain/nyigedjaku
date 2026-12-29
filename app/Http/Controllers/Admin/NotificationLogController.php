@@ -14,7 +14,7 @@ use Illuminate\View\View;
 
 class NotificationLogController extends Controller
 {
-    public function index(Request $request, WhatsAppService $whatsAppService): View
+    public function index(Request $request, WhatsAppService $whatsAppService, SiteSettingService $siteSettingService): View
     {
         $logs = NotificationLog::query()
             ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->query('status')))
@@ -33,6 +33,9 @@ class NotificationLogController extends Controller
             'min_delay' => max(1, (int) config('services.whatsapp.min_delay_seconds', 8)),
             'max_delay' => max(1, (int) config('services.whatsapp.max_delay_seconds', 15)),
             'rate_limit' => max(1, (int) config('services.whatsapp.rate_limit_per_minute', 5)),
+            'webhook_url' => route('webhooks.gowa'),
+            'webhook_has_secret' => (string) config('services.whatsapp.webhook_secret') !== '',
+            'webhook_keywords' => $siteSettingService->getWebhookKeywords(),
             'admin_count' => count($whatsAppService->getAdminRecipients()),
             'booking_verifier_count' => count($whatsAppService->getBookingVerifierRecipients()),
             'visit_verifier_count' => count($whatsAppService->getVisitVerifierRecipients()),
@@ -41,6 +44,30 @@ class NotificationLogController extends Controller
         ];
 
         return view('admin.notifications.index', compact('logs', 'gateway'));
+    }
+
+    public function updateWebhookKeywords(Request $request, SiteSettingService $siteSettingService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'webhook_keywords' => ['required', 'string', 'max:1000'],
+        ], [
+            'webhook_keywords.required' => 'Kata kunci webhook wajib diisi.',
+            'webhook_keywords.max' => 'Kata kunci webhook maksimal 1000 karakter.',
+        ]);
+
+        $normalized = SiteSettingService::normalizeWebhookKeywords((string) $validated['webhook_keywords']);
+
+        if ($normalized === '') {
+            return back()
+                ->withInput()
+                ->withErrors(['webhook_keywords' => 'Minimal harus ada 1 kata kunci webhook yang valid.']);
+        }
+
+        $siteSettingService->update([
+            'wa_webhook_keywords' => $normalized,
+        ]);
+
+        return back()->with('success', 'Kata kunci webhook auto-link GOWA berhasil diperbarui.');
     }
 
     public function sendTest(SendTestWhatsAppRequest $request, WhatsAppService $whatsAppService): RedirectResponse

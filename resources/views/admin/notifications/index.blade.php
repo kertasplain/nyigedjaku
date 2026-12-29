@@ -57,6 +57,18 @@
                 <dt class="text-slate-500">Jeda Anti-Suspend</dt>
                 <dd class="font-semibold text-emerald-700">{{ $gateway['min_delay'] }}–{{ $gateway['max_delay'] }} detik (maks. {{ $gateway['rate_limit'] }} pesan/menit)</dd>
             </div>
+            <div class="flex justify-between gap-4 pt-1 border-t border-slate-100">
+                <dt class="text-slate-500">Webhook GOWA</dt>
+                <dd class="font-mono text-[11px] text-slate-900 break-all text-right">{{ $gateway['webhook_url'] }}</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-slate-500">Secret Webhook</dt>
+                <dd class="font-medium text-slate-800">{{ $gateway['webhook_has_secret'] ? 'Aktif (WA_WEBHOOK_SECRET)' : 'Belum diset' }}</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-slate-500">Kata Kunci Auto-Link</dt>
+                <dd class="font-mono text-[11px] text-slate-700 text-right">{{ $gateway['webhook_keywords'] }}</dd>
+            </div>
         </dl>
     </div>
 
@@ -75,6 +87,23 @@
                 Kirim Pesan Tes
             </button>
         </form>
+
+        <div class="mt-5 border-t border-slate-100 pt-4">
+            <h3 class="text-sm font-bold text-slate-900">Edit Kata Kunci Webhook GOWA</h3>
+            <p class="mt-0.5 text-xs text-slate-500">Pisahkan dengan tanda koma (tidak peka huruf besar/kecil). Pesan WhatsApp masuk yang mengandung salah satu kata kunci akan otomatis dibalas dengan link formulir terpadu.</p>
+            <form method="POST" action="{{ route('admin.notifications.webhook-keywords.update') }}" class="mt-3 space-y-2.5">
+                @csrf
+                @method('PUT')
+                <textarea name="webhook_keywords" rows="2" required maxlength="1000" placeholder="ajukan, pengajuan, pinjam, kunjungan, formulir"
+                    class="w-full rounded-lg border-slate-300 font-mono text-xs focus:border-brand-600 focus:ring-brand-600">{{ old('webhook_keywords', $gateway['webhook_keywords']) }}</textarea>
+                @error('webhook_keywords')
+                    <p class="text-xs font-medium text-rose-600">{{ $message }}</p>
+                @enderror
+                <button type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-900 transition">
+                    Simpan Kata Kunci
+                </button>
+            </form>
+        </div>
     </div>
 </div>
 

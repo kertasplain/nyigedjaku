@@ -18,18 +18,17 @@
             try {
                 var saved = localStorage.getItem('dispuspa-theme');
                 var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-                if (saved === 'dark' || (!saved && prefersDark)) {
-                    document.documentElement.classList.add('dark');
-                    document.documentElement.style.colorScheme = 'dark';
-                }
+                var isDark = saved === 'dark' || (!saved && prefersDark);
+                document.documentElement.classList.toggle('dark', isDark);
+                document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
             } catch (e) {}
         })();
     </script>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-gradient-to-b from-brand-50/70 via-slate-50 to-slate-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 font-sans antialiased flex items-center justify-center p-4 transition-colors duration-150">
-    <div class="relative w-full max-w-md rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-sm">
+<body x-data class="min-h-screen bg-gradient-to-b from-brand-50/70 via-slate-50 to-slate-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 font-sans text-slate-800 dark:text-slate-100 antialiased flex items-center justify-center p-4 transition-colors duration-150">
+    <div class="relative w-full max-w-md rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-sm dark:shadow-slate-950/50">
         <button type="button"
             @click="$store.theme.toggle()"
             :aria-label="$store.theme.dark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'"
@@ -75,14 +74,14 @@
             <div>
                 <label for="email" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Email</label>
                 <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
-                    class="mt-1 block w-full rounded-xl border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                    class="mt-1 block w-full rounded-xl border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 text-sm shadow-sm focus:border-brand-600 dark:focus:border-brand-400 focus:ring-brand-600 dark:focus:ring-brand-400">
             </div>
 
             <div>
                 <label for="password" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
                 <div class="relative mt-1">
                     <input id="password" :type="showPassword ? 'text' : 'password'" name="password" required autocomplete="current-password"
-                        class="block w-full rounded-xl border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 pr-11 text-sm shadow-sm focus:border-brand-600 focus:ring-brand-600">
+                        class="block w-full rounded-xl border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 pr-11 text-sm shadow-sm focus:border-brand-600 dark:focus:border-brand-400 focus:ring-brand-600 dark:focus:ring-brand-400">
                     <button type="button" @click="showPassword = !showPassword" class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition" :aria-label="showPassword ? 'Sembunyikan password' : 'Lihat password'">
                         <svg x-show="!showPassword" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
@@ -97,12 +96,12 @@
 
             <div class="flex items-center justify-between">
                 <label class="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                    <input type="checkbox" name="remember" class="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-800 text-brand-700 focus:ring-brand-600">
+                    <input type="checkbox" name="remember" class="rounded border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800 text-brand-700 dark:text-brand-500 focus:ring-brand-600 dark:focus:ring-offset-slate-900">
                     <span>Ingat saya</span>
                 </label>
             </div>
 
-            <button type="submit" :disabled="submitting" class="w-full rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 transition">
+            <button type="submit" :disabled="submitting" class="w-full rounded-xl bg-brand-700 dark:bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-800 dark:hover:bg-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-60 transition">
                 <span x-show="!submitting">Masuk</span>
                 <span x-cloak x-show="submitting">Memproses...</span>
             </button>

@@ -35,6 +35,10 @@ class DashboardRedirectController extends Controller
             return redirect()->route('admin.reports.index');
         }
 
+        if ($user->hasRole('cs') || $user->hasPermissionSafely('submission_links.manage')) {
+            return redirect()->route('admin.submission-links.index');
+        }
+
         return redirect()->route('public.dashboard');
     }
 }

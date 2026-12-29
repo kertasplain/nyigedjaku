@@ -12,6 +12,17 @@ class StoreSubmissionLinkRequest extends FormRequest
         return $this->user()?->canGenerateSubmissionLinks() ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $allowedTypes = $this->user()?->allowedSubmissionLinkTypes() ?? [];
+
+        if (! filled($this->input('type')) && $allowedTypes !== []) {
+            $this->merge([
+                'type' => $allowedTypes[0],
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -20,11 +31,12 @@ class StoreSubmissionLinkRequest extends FormRequest
         $allowedTypes = $this->user()?->allowedSubmissionLinkTypes() ?? [];
 
         return [
-            'type' => ['required', 'string', Rule::in($allowedTypes)],
+            'type' => ['nullable', 'string', Rule::in($allowedTypes)],
             'recipient_name' => ['nullable', 'string', 'max:255'],
             'recipient_phone' => ['nullable', 'string', 'max:30'],
             'expires_in_hours' => ['required', 'integer', Rule::in([24, 48, 72, 168])],
             'notes' => ['nullable', 'string', 'max:500'],
+            'send_via_gowa' => ['nullable', 'boolean'],
         ];
     }
 

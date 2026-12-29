@@ -40,6 +40,9 @@ it('displays public dashboard with wa.me contact links (without inline forms), a
     $this->get('/')
         ->assertOk()
         ->assertSee('Aula Utama Literasi')
+        ->assertSee("dispuspaDashboard('dashboard-initial-state')", false)
+        ->assertSee('"visitCalendarUrl":"\/kalender\/kunjungan"', false)
+        ->assertSee('"bookingCalendarUrl":"\/kalender\/peminjaman"', false)
         ->assertSee('https://wa.me/', false)
         ->assertDontSee('Upload Surat Permohonan')
         ->assertSee('Pantau Pengajuanmu')
@@ -144,6 +147,15 @@ it('returns approved events, blackout dates, and Indonesian national holidays wi
         ->assertOk()
         ->assertSee('Proklamasi Kemerdekaan RI')
         ->assertSee('holiday');
+
+    // Space-decoded ISO timezone offset (+07:00 -> " 07:00") must not throw 500
+    $this->getJson('/kalender/kunjungan?start='.rawurlencode($start.'T00:00:00 07:00').'&end='.rawurlencode($end.'T23:59:59 07:00'))
+        ->assertOk()
+        ->assertSee('SDN Mungkid 1');
+
+    $this->getJson('/kalender/peminjaman?start='.rawurlencode($start.'T00:00:00 07:00').'&end='.rawurlencode($end.'T23:59:59 07:00'))
+        ->assertOk()
+        ->assertSee('Seminar Literasi');
 });
 
 it('allows submission via dedicated token link with required letter upload stored privately and rejects missing or invalid files', function () {

@@ -17,24 +17,18 @@ class PublicDashboardController extends Controller
     public function index(): View
     {
         $rooms = $this->dashboardService->getActiveRooms();
-
-        $roomWaUrls = [];
-        foreach ($rooms as $room) {
-            $roomWaUrls[$room->id] = $this->whatsAppService->buildPublicInquiryWaUrl(
-                SubmissionLink::TYPE_BOOKING,
-                $room->name
-            );
-        }
+        $rangeStart = now()->copy()->startOfMonth()->subWeek();
+        $rangeEnd = now()->copy()->endOfMonth()->addWeek();
 
         return view('public.dashboard', [
             'stats' => $this->dashboardService->getStats(),
             'upcomingVisits' => $this->dashboardService->getUpcomingVisits(),
             'rooms' => $rooms,
-            'roomWaUrls' => $roomWaUrls,
-            'visitWaUrl' => $this->whatsAppService->buildPublicInquiryWaUrl(SubmissionLink::TYPE_VISIT),
-            'bookingWaUrl' => $this->whatsAppService->buildPublicInquiryWaUrl(SubmissionLink::TYPE_BOOKING),
+            'csWaUrl' => $this->whatsAppService->buildPublicInquiryWaUrl(SubmissionLink::TYPE_ALL),
             'visitWaPhone' => $this->whatsAppService->resolvePublicContactPhone(SubmissionLink::TYPE_VISIT),
             'bookingWaPhone' => $this->whatsAppService->resolvePublicContactPhone(SubmissionLink::TYPE_BOOKING),
+            'initialVisitEvents' => $this->dashboardService->getVisitEventsForRange($rangeStart, $rangeEnd),
+            'initialBookingEvents' => $this->dashboardService->getBookingEventsForRange($rangeStart, $rangeEnd),
         ]);
     }
 }

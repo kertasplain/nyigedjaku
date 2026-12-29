@@ -15,6 +15,7 @@ class RoleService
      */
     public const SYSTEM_ROLES = [
         'superadmin' => 'Superadmin',
+        'cs' => 'Customer Service',
         'kasubbag_umpeg' => 'Kasubbag Umpeg',
         'petugas_layanan' => 'Petugas Layanan',
         'kabid_perpustakaan' => 'Kabid Perpustakaan',
@@ -25,6 +26,7 @@ class RoleService
      * @var array<string, string>
      */
     public const PERMISSION_OPTIONS = [
+        'submission_links.manage' => 'Generate & Kelola Link Formulir Pengajuan',
         'bookings.view' => 'Lihat Daftar & Surat Peminjaman Gedung',
         'bookings.verify' => 'Verifikasi Peminjaman Gedung (Setujui / Tolak / Batalkan)',
         'visits.view' => 'Lihat Daftar & Surat Jadwal Kunjungan',
@@ -37,6 +39,7 @@ class RoleService
      * @var array<string, array<int, string>>
      */
     public const DEFAULT_ROLE_PERMISSIONS = [
+        'cs' => ['submission_links.manage'],
         'kasubbag_umpeg' => ['bookings.view', 'bookings.verify'],
         'petugas_layanan' => ['visits.view', 'visits.verify'],
         'kabid_perpustakaan' => ['visits.view'],

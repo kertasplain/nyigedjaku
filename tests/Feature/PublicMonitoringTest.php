@@ -13,12 +13,12 @@ beforeEach(function () {
     Cache::flush();
 });
 
-it('displays monitoring page with terlaksana, menunggu, and tolak buckets including rejection note and zero PII leak', function () {
+it('separates visit and booking monitoring pages without a search bar and leaks zero PII', function () {
     $room = Room::factory()->create(['name' => 'Aula Utama']);
     $futureDate = now()->addDays(2)->toDateString();
     $pastDate = now()->subDay()->toDateString();
 
-    // Menunggu: pending booking
+    // Booking (Menunggu)
     RoomBooking::factory()->create([
         'room_id' => $room->id,
         'booking_code' => 'BK-20261229-0101',
@@ -33,7 +33,17 @@ it('displays monitoring page with terlaksana, menunggu, and tolak buckets includ
         'status' => RoomBooking::STATUS_PENDING,
     ]);
 
-    // Menunggu: upcoming unexecuted approved visit
+    // Booking (Tolak with rejection_reason)
+    RoomBooking::factory()->create([
+        'room_id' => $room->id,
+        'booking_code' => 'BK-20261229-0303',
+        'event_title' => 'Acara Gedung Ditolak',
+        'booking_date' => $futureDate,
+        'status' => RoomBooking::STATUS_REJECTED,
+        'rejection_reason' => 'Aula sedang digunakan untuk kegiatan dinas.',
+    ]);
+
+    // Visit (Menunggu)
     VisitSchedule::factory()->approved()->create([
         'visit_code' => 'KJ-20261229-0155',
         'institution_name' => 'SDN Disetujui Menunggu',
@@ -44,7 +54,7 @@ it('displays monitoring page with terlaksana, menunggu, and tolak buckets includ
         'letter_path' => 'letters/visits/secret-active.pdf',
     ]);
 
-    // Terlaksana: completed visit (checked in & out)
+    // Visit (Terlaksana: checked in & out)
     VisitSchedule::factory()->approved()->create([
         'visit_code' => 'KJ-20261229-0202',
         'institution_name' => 'SDN Selesai Uji',
@@ -53,14 +63,14 @@ it('displays monitoring page with terlaksana, menunggu, and tolak buckets includ
         'checked_out_at' => now()->subHour(),
     ]);
 
-    // Terlaksana: past-date approved visit
+    // Visit (Terlaksana: past-date approved)
     VisitSchedule::factory()->approved()->create([
         'visit_code' => 'KJ-20261229-0205',
         'institution_name' => 'PAUD Lewat Tanggal',
         'visit_date' => $pastDate,
     ]);
 
-    // Tolak: rejected visit with rejection_reason
+    // Visit (Tolak with rejection_reason)
     VisitSchedule::factory()->create([
         'visit_code' => 'KJ-20261229-0303',
         'institution_name' => 'SMP Ditolak Uji',
@@ -69,7 +79,7 @@ it('displays monitoring page with terlaksana, menunggu, and tolak buckets includ
         'rejection_reason' => 'Surat permohonan belum ditandatangani kepala sekolah.',
     ]);
 
-    // Excluded: cancelled
+    // Excluded: cancelled booking
     RoomBooking::factory()->create([
         'room_id' => $room->id,
         'booking_code' => 'BK-20261229-0404',
@@ -83,33 +93,56 @@ it('displays monitoring page with terlaksana, menunggu, and tolak buckets includ
         ->assertSee(route('public.monitoring.page'))
         ->assertSee('Pantau Pengajuanmu');
 
+    // Default /monitoring shows Kunjungan only, without search bar, using Alpine component + relative URLs
     $this->get(route('public.monitoring.page'))
         ->assertOk()
         ->assertSee('Monitoring Status Pengajuan')
+        ->assertSee('Monitoring Kunjungan')
+        ->assertSee('Monitoring Peminjaman Gedung')
+        ->assertSee("dispuspaMonitoring('monitoring-initial-state')", false)
+        ->assertSee('"pageUrl":"\/monitoring"', false)
+        ->assertSee('"apiUrl":"\/monitoring\/pengajuan"', false)
+        ->assertDontSee('window.history.replaceState', false)
         ->assertSee('Terlaksana')
         ->assertSee('Menunggu')
         ->assertSee('Tolak')
+        ->assertDontSee('placeholder="Cari', false)
+        ->assertDontSee('type="text"', false)
         ->assertDontSee('Filter layanan')
-        ->assertSee('BK-20261229-0101')
         ->assertSee('KJ-20261229-0155')
         ->assertSee('KJ-20261229-0202')
         ->assertSee('KJ-20261229-0205')
         ->assertSee('KJ-20261229-0303')
         ->assertSee('Surat permohonan belum ditandatangani kepala sekolah.')
+        ->assertDontSee('BK-20261229-0101')
+        ->assertDontSee('BK-20261229-0303')
+        ->assertDontSee('BK-20261229-0404')
+        ->assertDontSee('Nama Rahasia PIC Aktif')
+        ->assertDontSee('628111999888')
+        ->assertDontSee('Catatan Rahasia Kunjungan Aktif')
+        ->assertDontSee('letters/visits/secret-active.pdf');
+
+    // /monitoring?type=booking shows Peminjaman Gedung only, without search bar
+    $this->get(route('public.monitoring.page', ['type' => 'booking']))
+        ->assertOk()
+        ->assertSee('BK-20261229-0101')
+        ->assertSee('BK-20261229-0303')
+        ->assertSee('Aula sedang digunakan untuk kegiatan dinas.')
+        ->assertDontSee('placeholder="Cari', false)
+        ->assertDontSee('type="text"', false)
+        ->assertDontSee('KJ-20261229-0155')
+        ->assertDontSee('KJ-20261229-0202')
+        ->assertDontSee('KJ-20261229-0303')
         ->assertDontSee('BK-20261229-0404')
         ->assertDontSee('Acara Dibatalkan Uji')
         ->assertDontSee('Nama Rahasia Pemohon')
-        ->assertDontSee('Nama Rahasia PIC Aktif')
         ->assertDontSee('628111222333')
-        ->assertDontSee('628111999888')
         ->assertDontSee('Catatan Internal Rahasia')
         ->assertDontSee('Catatan Rahasia Petugas')
-        ->assertDontSee('Catatan Rahasia Kunjungan Aktif')
-        ->assertDontSee('letters/bookings/secret.pdf')
-        ->assertDontSee('letters/visits/secret-active.pdf');
+        ->assertDontSee('letters/bookings/secret.pdf');
 });
 
-it('filters monitoring endpoint strictly by terlaksana, menunggu, and tolak status buttons', function () {
+it('filters separated visit and booking monitoring endpoints by status buckets', function () {
     $room = Room::factory()->create();
     $futureDate = now()->addDays(3)->toDateString();
     $pastDate = now()->subDays(2)->toDateString();
@@ -159,43 +192,70 @@ it('filters monitoring endpoint strictly by terlaksana, menunggu, and tolak stat
         'status' => VisitSchedule::STATUS_CANCELLED,
     ]);
 
-    // Default all (excludes cancelled)
-    $this->getJson(route('public.monitoring.index'))
+    // Default / type=visit returns only visits (excludes cancelled & bookings)
+    $this->getJson(route('public.monitoring.index', ['type' => 'visit']))
         ->assertOk()
-        ->assertJsonCount(5, 'items')
+        ->assertJsonPath('type', 'visit')
+        ->assertJsonCount(2, 'items')
         ->assertJsonPath('summary', [
-            'total' => 5,
-            'terlaksana' => 2,
-            'menunggu' => 2,
+            'total' => 2,
+            'terlaksana' => 1,
+            'menunggu' => 1,
+            'tolak' => 0,
+        ])
+        ->assertJsonPath('bucket_counts', [
+            'total' => 2,
+            'terlaksana' => 1,
+            'menunggu' => 1,
+            'tolak' => 0,
+        ])
+        ->assertJsonPath('type_counts', [
+            'visit' => 2,
+            'booking' => 3,
+        ])
+        ->assertDontSee('BK-20261230-0001')
+        ->assertDontSee('KJ-20261230-0004');
+
+    // Visit filtered by status=menunggu keeps full bucket_counts
+    $this->getJson(route('public.monitoring.index', ['type' => 'visit', 'status' => 'menunggu']))
+        ->assertOk()
+        ->assertJsonCount(1, 'items')
+        ->assertJsonPath('items.0.code', 'KJ-20261230-0001')
+        ->assertJsonPath('summary', [
+            'total' => 1,
+            'terlaksana' => 0,
+            'menunggu' => 1,
+            'tolak' => 0,
+        ])
+        ->assertJsonPath('bucket_counts', [
+            'total' => 2,
+            'terlaksana' => 1,
+            'menunggu' => 1,
+            'tolak' => 0,
+        ]);
+
+    // type=booking returns only bookings
+    $this->getJson(route('public.monitoring.index', ['type' => 'booking']))
+        ->assertOk()
+        ->assertJsonPath('type', 'booking')
+        ->assertJsonCount(3, 'items')
+        ->assertJsonPath('summary', [
+            'total' => 3,
+            'terlaksana' => 1,
+            'menunggu' => 1,
             'tolak' => 1,
         ])
-        ->assertDontSee('KJ-20261230-0004')
+        ->assertJsonPath('bucket_counts', [
+            'total' => 3,
+            'terlaksana' => 1,
+            'menunggu' => 1,
+            'tolak' => 1,
+        ])
+        ->assertDontSee('KJ-20261230-0001')
         ->assertDontSee('Pesan Internal Jangan Tampil');
 
-    // Filter: menunggu
-    $this->getJson(route('public.monitoring.index', ['status' => 'menunggu']))
-        ->assertOk()
-        ->assertJsonCount(2, 'items')
-        ->assertJsonPath('summary', [
-            'total' => 2,
-            'terlaksana' => 0,
-            'menunggu' => 2,
-            'tolak' => 0,
-        ]);
-
-    // Filter: terlaksana
-    $this->getJson(route('public.monitoring.index', ['status' => 'terlaksana']))
-        ->assertOk()
-        ->assertJsonCount(2, 'items')
-        ->assertJsonPath('summary', [
-            'total' => 2,
-            'terlaksana' => 2,
-            'menunggu' => 0,
-            'tolak' => 0,
-        ]);
-
-    // Filter: tolak
-    $this->getJson(route('public.monitoring.index', ['status' => 'tolak']))
+    // Booking filtered by status=tolak keeps rejection_reason & full bucket_counts
+    $this->getJson(route('public.monitoring.index', ['type' => 'booking', 'status' => 'tolak']))
         ->assertOk()
         ->assertJsonCount(1, 'items')
         ->assertJsonPath('items.0.code', 'BK-20261230-0003')
@@ -204,6 +264,12 @@ it('filters monitoring endpoint strictly by terlaksana, menunggu, and tolak stat
             'total' => 1,
             'terlaksana' => 0,
             'menunggu' => 0,
+            'tolak' => 1,
+        ])
+        ->assertJsonPath('bucket_counts', [
+            'total' => 3,
+            'terlaksana' => 1,
+            'menunggu' => 1,
             'tolak' => 1,
         ]);
 });

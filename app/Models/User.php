@@ -105,8 +105,8 @@ class User extends Authenticatable
      */
     public function allowedSubmissionLinkTypes(): array
     {
-        if ($this->hasRole('superadmin') || $this->hasRole('petugas_lapangan')) {
-            return [SubmissionLink::TYPE_BOOKING, SubmissionLink::TYPE_VISIT];
+        if ($this->hasAnyRole(['superadmin', 'cs', 'petugas_lapangan']) || $this->hasPermissionSafely('submission_links.manage')) {
+            return [SubmissionLink::TYPE_ALL, SubmissionLink::TYPE_BOOKING, SubmissionLink::TYPE_VISIT];
         }
 
         $types = [];
