@@ -19,7 +19,7 @@
         <div>
             <label class="block text-xs font-semibold text-slate-700">No. WhatsApp (untuk notifikasi tugas)</label>
             <input type="text" name="phone" value="{{ old('phone', $user->phone) }}" placeholder="0812xxxxxxxx" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
-            <p class="mt-1 text-[11px] text-slate-500">Khusus peran Petugas Lapangan, nomor ini otomatis menerima notifikasi WA saat ada pengajuan, persetujuan, dan pembatalan.</p>
+            <p class="mt-1 text-[11px] text-slate-500">Setiap akun petugas aktif yang memiliki nomor WhatsApp akan otomatis menerima notifikasi pengajuan baru sesuai peran/izin masing-masing.</p>
         </div>
         <div>
             <label class="block text-xs font-semibold text-slate-700">Peran / Jabatan *</label>

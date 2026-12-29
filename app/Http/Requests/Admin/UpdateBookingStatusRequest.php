@@ -10,7 +10,7 @@ class UpdateBookingStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('kasubbag_umpeg') ?? false;
+        return $this->user()?->canVerifyBookings() ?? false;
     }
 
     /**

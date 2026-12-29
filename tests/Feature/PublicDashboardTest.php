@@ -16,7 +16,7 @@ use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
-it('displays public dashboard with stats, rooms, testimonials, and faqs without login', function () {
+it('displays public dashboard with stats and rooms, and serves testimonials and faqs on dedicated pages', function () {
     Room::factory()->create(['name' => 'Aula Utama Literasi', 'is_active' => true]);
     Testimonial::factory()->create(['sender_name' => 'Ibu Siti', 'is_published' => true]);
     Testimonial::factory()->create(['sender_name' => 'Draft Rahasia', 'is_published' => false]);
@@ -27,8 +27,25 @@ it('displays public dashboard with stats, rooms, testimonials, and faqs without 
         ->assertOk()
         ->assertSee('Aula Utama Literasi')
         ->assertSee('Upload Surat Permohonan')
+        ->assertSee('Pantau Pengajuanmu')
+        ->assertSee('dispuspa-theme', false)
+        ->assertSee('$store.theme.toggle()', false)
+        ->assertSee(route('public.monitoring.page'))
+        ->assertSee(route('public.testimonials.page'))
+        ->assertSee(route('public.faqs.page'));
+
+    $this->get('/login')
+        ->assertOk()
+        ->assertSee('dispuspa-theme', false)
+        ->assertSee('$store.theme.toggle()', false);
+
+    $this->get(route('public.testimonials.page'))
+        ->assertOk()
         ->assertSee('Ibu Siti')
-        ->assertDontSee('Draft Rahasia')
+        ->assertDontSee('Draft Rahasia');
+
+    $this->get(route('public.faqs.page'))
+        ->assertOk()
         ->assertSee('Apakah gratis?')
         ->assertDontSee('FAQ Draft');
 });
@@ -89,8 +106,11 @@ it('returns only approved events and never leaks phone, notes, or letter_path on
         ->assertDontSee('letters/visits/rahasia.pdf');
 
     expect($visitJson->json())->toBeArray();
+    $visitEvent = collect($visitJson->json())->firstWhere('extendedProps.type', 'visit');
+    expect($visitEvent['extendedProps']['institution'])->toBe('SDN Mungkid 1');
+    expect($visitEvent['extendedProps']['timeRange'])->toContain('WIB');
 
-    $this->getJson("/kalender/peminjaman?start={$start}&end={$end}")
+    $bookingJson = $this->getJson("/kalender/peminjaman?start={$start}&end={$end}")
         ->assertOk()
         ->assertSee('Seminar Literasi')
         ->assertSee('Renovasi Gedung')
@@ -99,6 +119,10 @@ it('returns only approved events and never leaks phone, notes, or letter_path on
         ->assertDontSee('Catatan Internal Booking')
         ->assertDontSee('Kondisi Kunci')
         ->assertDontSee('letters/bookings/rahasia.pdf');
+
+    $bookingEvent = collect($bookingJson->json())->firstWhere('extendedProps.type', 'booking');
+    expect($bookingEvent['extendedProps']['eventTitle'])->toBe('Seminar Literasi');
+    expect($bookingEvent['extendedProps']['timeRange'])->toContain('WIB');
 });
 
 it('allows public submission with required letter upload stored privately and rejects missing or invalid files', function () {

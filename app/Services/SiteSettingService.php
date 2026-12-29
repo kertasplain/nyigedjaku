@@ -37,6 +37,8 @@ class SiteSettingService
             'hero_description' => 'Cek ketersediaan jadwal kunjungan sekolah/instansi serta peminjaman aula dan ruang literasi secara real-time, transparan, dan tanpa login.',
             'calendar_section_title' => 'Kalender Ketersediaan Layanan',
             'calendar_section_subtitle' => 'Pilih tab di bawah untuk melihat jadwal kunjungan perpustakaan dan peminjaman gedung secara terpisah.',
+            'monitoring_section_title' => 'Monitoring Status Pengajuan',
+            'monitoring_section_subtitle' => 'Pantau progres verifikasi peminjaman gedung dan jadwal kunjungan secara transparan menggunakan kode pengajuan atau nama instansi.',
             'testimonial_section_title' => 'Testimoni Kunjungan & Peminjaman',
             'testimonial_section_subtitle' => 'Pengalaman sekolah, instansi, dan komunitas yang telah memanfaatkan layanan DISPUSPA Kabupaten Magelang.',
             'faq_section_title' => 'FAQ Peminjaman Gedung & Kunjungan',

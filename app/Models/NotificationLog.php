@@ -9,6 +9,10 @@ class NotificationLog extends Model
 {
     public const EVENT_SUBMITTED = 'submitted';
 
+    public const EVENT_SUBMITTED_VERIFIER = 'submitted_verifier';
+
+    public const EVENT_SUBMITTED_KABID = 'submitted_kabid';
+
     public const EVENT_SUBMITTED_PIC = 'submitted_pic';
 
     public const EVENT_SUBMITTED_OFFICER = 'submitted_officer';
@@ -17,11 +21,15 @@ class NotificationLog extends Model
 
     public const EVENT_APPROVED_OFFICER = 'approved_officer';
 
+    public const EVENT_APPROVED_KABID = 'approved_kabid';
+
     public const EVENT_REJECTED = 'rejected';
 
     public const EVENT_CANCELLED = 'cancelled';
 
     public const EVENT_CANCELLED_OFFICER = 'cancelled_officer';
+
+    public const EVENT_CANCELLED_KABID = 'cancelled_kabid';
 
     public const EVENT_REMINDER_H1 = 'reminder_h1';
 
@@ -29,16 +37,41 @@ class NotificationLog extends Model
 
     public const EVENTS = [
         self::EVENT_SUBMITTED,
+        self::EVENT_SUBMITTED_VERIFIER,
+        self::EVENT_SUBMITTED_KABID,
         self::EVENT_SUBMITTED_PIC,
         self::EVENT_SUBMITTED_OFFICER,
         self::EVENT_APPROVED,
         self::EVENT_APPROVED_OFFICER,
+        self::EVENT_APPROVED_KABID,
         self::EVENT_REJECTED,
         self::EVENT_CANCELLED,
         self::EVENT_CANCELLED_OFFICER,
+        self::EVENT_CANCELLED_KABID,
         self::EVENT_REMINDER_H1,
         self::EVENT_TEST,
     ];
+
+    public static function eventLabel(string $event): string
+    {
+        return match ($event) {
+            self::EVENT_SUBMITTED => 'Pengajuan Baru (Admin / Superadmin)',
+            self::EVENT_SUBMITTED_VERIFIER => 'Pengajuan Baru (Verifikator)',
+            self::EVENT_SUBMITTED_KABID => 'Pengajuan Baru (Kabid Perpustakaan)',
+            self::EVENT_SUBMITTED_PIC => 'Pengajuan Diterima (Pemohon / PIC)',
+            self::EVENT_SUBMITTED_OFFICER => 'Pengajuan Baru (Petugas Terkait)',
+            self::EVENT_APPROVED => 'Disetujui (Pemohon / PIC)',
+            self::EVENT_APPROVED_OFFICER => 'Disetujui (Petugas Lapangan)',
+            self::EVENT_APPROVED_KABID => 'Disetujui (Kabid Perpustakaan)',
+            self::EVENT_REJECTED => 'Ditolak (Pemohon / PIC)',
+            self::EVENT_CANCELLED => 'Dibatalkan (Pemohon / PIC)',
+            self::EVENT_CANCELLED_OFFICER => 'Dibatalkan (Petugas Lapangan)',
+            self::EVENT_CANCELLED_KABID => 'Dibatalkan (Kabid Perpustakaan)',
+            self::EVENT_REMINDER_H1 => 'Pengingat H-1',
+            self::EVENT_TEST => 'Pesan Uji Gateway',
+            default => $event,
+        };
+    }
 
     public const STATUS_PENDING = 'pending';
 

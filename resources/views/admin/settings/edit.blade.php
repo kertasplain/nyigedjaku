@@ -115,6 +115,15 @@
                 </div>
 
                 <div>
+                    <label class="block text-xs font-semibold text-slate-700">Judul Bagian Monitoring Pengajuan</label>
+                    <input type="text" name="monitoring_section_title" value="{{ old('monitoring_section_title', $settings['monitoring_section_title']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700">Subjudul Bagian Monitoring Pengajuan</label>
+                    <input type="text" name="monitoring_section_subtitle" value="{{ old('monitoring_section_subtitle', $settings['monitoring_section_subtitle']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
+                </div>
+
+                <div>
                     <label class="block text-xs font-semibold text-slate-700">Judul Bagian Testimoni *</label>
                     <input type="text" name="testimonial_section_title" value="{{ old('testimonial_section_title', $settings['testimonial_section_title']) }}" required class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
                 </div>

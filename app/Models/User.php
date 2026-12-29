@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\RoleService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -10,6 +11,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -72,24 +74,42 @@ class User extends Authenticatable
         ];
     }
 
+    public function hasPermissionSafely(string $permission): bool
+    {
+        try {
+            return $this->can($permission);
+        } catch (PermissionDoesNotExist) {
+            return false;
+        }
+    }
+
+    public function canVerifyBookings(): bool
+    {
+        return $this->hasRole('kasubbag_umpeg') || $this->hasPermissionSafely('bookings.verify');
+    }
+
+    public function canVerifyVisits(): bool
+    {
+        return $this->hasRole('petugas_layanan') || $this->hasPermissionSafely('visits.verify');
+    }
+
+    public function isVisitReceiverOnly(): bool
+    {
+        return $this->hasRole('kabid_perpustakaan')
+            && ! $this->hasRole('superadmin')
+            && ! $this->canVerifyVisits();
+    }
+
     public function roleLabel(): string
     {
-        if ($this->hasRole('superadmin')) {
-            return 'Superadmin';
+        foreach (array_keys(RoleService::SYSTEM_ROLES) as $systemRole) {
+            if ($this->hasRole($systemRole)) {
+                return RoleService::labelFor($systemRole);
+            }
         }
 
-        if ($this->hasRole('kasubbag_umpeg')) {
-            return 'Kasubbag Umpeg';
-        }
+        $firstRole = $this->roles->first()?->name;
 
-        if ($this->hasRole('kabid_perpustakaan')) {
-            return 'Kabid Perpustakaan';
-        }
-
-        if ($this->hasRole('petugas_lapangan')) {
-            return 'Petugas Lapangan';
-        }
-
-        return 'Pengguna';
+        return $firstRole ? RoleService::labelFor($firstRole) : 'Pengguna';
     }
 }

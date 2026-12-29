@@ -34,7 +34,23 @@
                 <dd class="font-mono text-slate-800">{{ $gateway['admin_phone'] ?: '-' }}</dd>
             </div>
             <div class="flex justify-between gap-4">
-                <dt class="text-slate-500">Penerima Petugas Lapangan</dt>
+                <dt class="text-slate-500">Admin / Superadmin</dt>
+                <dd class="font-semibold text-slate-800">{{ $gateway['admin_count'] }} nomor aktif</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-slate-500">Verifikator Peminjaman</dt>
+                <dd class="font-semibold text-slate-800">{{ $gateway['booking_verifier_count'] }} nomor aktif</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-slate-500">Verifikator Kunjungan</dt>
+                <dd class="font-semibold text-slate-800">{{ $gateway['visit_verifier_count'] }} nomor aktif</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-slate-500">Kabid Perpustakaan</dt>
+                <dd class="font-semibold text-slate-800">{{ $gateway['kabid_count'] }} nomor aktif</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-slate-500">Petugas Lapangan</dt>
                 <dd class="font-semibold text-slate-800">{{ $gateway['officer_count'] }} nomor/grup aktif</dd>
             </div>
             <div class="flex justify-between gap-4">
@@ -73,7 +89,7 @@
         <select name="event" class="rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
             <option value="">Semua Event</option>
             @foreach (\App\Models\NotificationLog::EVENTS as $event)
-                <option value="{{ $event }}" @selected(request('event') === $event)>{{ $event }}</option>
+                <option value="{{ $event }}" @selected(request('event') === $event)>{{ \App\Models\NotificationLog::eventLabel($event) }}</option>
             @endforeach
         </select>
         <button type="submit" class="rounded-lg bg-slate-800 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-900">Filter</button>
@@ -103,7 +119,7 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 font-mono text-xs text-slate-800">{{ $log->recipient_phone }}</td>
-                        <td class="px-4 py-3 text-xs font-semibold text-slate-700">{{ $log->event }}</td>
+                        <td class="px-4 py-3 text-xs font-semibold text-slate-700">{{ \App\Models\NotificationLog::eventLabel($log->event) }}</td>
                         <td class="px-4 py-3 max-w-md">
                             <p class="text-xs text-slate-700 whitespace-pre-line line-clamp-2">{{ $log->message }}</p>
                             @if ($log->response_body)

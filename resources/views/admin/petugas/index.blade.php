@@ -5,8 +5,11 @@
 
 @section('content')
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <p class="text-sm text-slate-600">Kelola akun Petugas Lapangan, Kasubbag Umpeg (verifikator peminjaman gedung), dan Kabid Perpustakaan (verifikator kunjungan).</p>
-    <a href="{{ route('admin.petugas.create') }}" class="inline-flex justify-center rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 whitespace-nowrap">+ Tambah Akun Petugas</a>
+    <p class="text-sm text-slate-600">Kelola akun Petugas Lapangan, Kasubbag Umpeg (verifikator peminjaman gedung), Petugas Layanan (verifikator kunjungan), Kabid Perpustakaan (penerima jadwal kunjungan), serta role kustom.</p>
+    <div class="flex flex-wrap gap-2 shrink-0">
+        <a href="{{ route('admin.roles.index') }}" class="inline-flex justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap">Kelola Role</a>
+        <a href="{{ route('admin.petugas.create') }}" class="inline-flex justify-center rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 whitespace-nowrap">+ Tambah Akun Petugas</a>
+    </div>
 </div>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

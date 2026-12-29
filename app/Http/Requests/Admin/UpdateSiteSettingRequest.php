@@ -37,6 +37,8 @@ class UpdateSiteSettingRequest extends FormRequest
             'hero_description' => ['required', 'string', 'max:600'],
             'calendar_section_title' => ['required', 'string', 'max:150'],
             'calendar_section_subtitle' => ['nullable', 'string', 'max:300'],
+            'monitoring_section_title' => ['nullable', 'string', 'max:150'],
+            'monitoring_section_subtitle' => ['nullable', 'string', 'max:300'],
             'testimonial_section_title' => ['required', 'string', 'max:150'],
             'testimonial_section_subtitle' => ['nullable', 'string', 'max:300'],
             'faq_section_title' => ['required', 'string', 'max:150'],

@@ -58,7 +58,15 @@
         @if ($booking->exists && $booking->letter_path)
             <p class="mt-1.5 text-xs text-slate-600">
                 Surat saat ini:
-                <a href="{{ route('admin.bookings.letter', $booking) }}" target="_blank" class="font-semibold text-brand-700 hover:underline">Lihat Surat Permohonan &nearr;</a>
+                <button type="button"
+                    @click="$dispatch('open-letter-preview', @js([
+                        'url' => route('admin.bookings.letter', $booking),
+                        'downloadUrl' => route('admin.bookings.letter', ['booking' => $booking, 'download' => 1]),
+                        'title' => 'Surat Permohonan — '.$booking->booking_code,
+                        'subtitle' => $booking->event_title.' • '.$booking->organization,
+                        'isPdf' => strtolower((string) pathinfo((string) $booking->letter_path, PATHINFO_EXTENSION)) === 'pdf',
+                    ]))"
+                    class="font-semibold text-brand-700 hover:underline">Lihat Surat Permohonan</button>
                 (unggah file baru jika ingin mengganti)
             </p>
         @endif

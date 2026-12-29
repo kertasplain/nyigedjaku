@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Services\RoleService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,11 +26,13 @@ class StoreStaffRequest extends FormRequest
      */
     public function rules(): array
     {
+        $allowedRoles = array_keys(app(RoleService::class)->assignableRoleOptions());
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role' => ['required', Rule::in(['petugas_lapangan', 'kasubbag_umpeg', 'kabid_perpustakaan'])],
+            'role' => ['required', 'string', Rule::in($allowedRoles)],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'is_active' => ['boolean'],
         ];

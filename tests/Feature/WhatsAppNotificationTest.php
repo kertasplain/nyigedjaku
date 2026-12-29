@@ -6,6 +6,7 @@ use App\Models\Room;
 use App\Models\RoomBooking;
 use App\Models\User;
 use App\Models\VisitSchedule;
+use App\Services\RoleService;
 use App\Services\RoomBookingService;
 use App\Services\VisitScheduleService;
 use App\Services\WhatsAppService;
@@ -263,6 +264,166 @@ it('allows only superadmin to send a GOWA test message from the notifications pa
         ->assertSessionHas('success');
 
     expect(NotificationLog::where('event', NotificationLog::EVENT_TEST)->where('status', NotificationLog::STATUS_SENT)->exists())->toBeTrue();
+});
+
+it('notifies active kabid perpustakaan on visit submission, approval, and cancellation only', function () {
+    Queue::fake();
+
+    Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'petugas_layanan', 'guard_name' => 'web']);
+
+    $layanan = User::factory()->create(['is_active' => true]);
+    $layanan->assignRole('petugas_layanan');
+
+    $kabid = User::factory()->create(['is_active' => true, 'phone' => '081511112222']);
+    $kabid->assignRole('kabid_perpustakaan');
+
+    $room = Room::factory()->create(['is_active' => true]);
+    app(RoomBookingService::class)->create([
+        'room_id' => $room->id,
+        'borrower_name' => 'Rina',
+        'organization' => 'Komunitas Uji',
+        'phone' => '081366667777',
+        'event_title' => 'Seminar Ruangan',
+        'booking_date' => now()->addDays(5)->toDateString(),
+        'start_time' => '09:00',
+        'end_time' => '11:00',
+    ]);
+
+    // Kabid Perpustakaan does not receive room booking notifications
+    expect(NotificationLog::where('recipient_phone', '6281511112222')->exists())->toBeFalse();
+
+    $visitService = app(VisitScheduleService::class);
+    $visit = $visitService->create([
+        'institution_name' => 'SDN Uji Kabid',
+        'pic_name' => 'Bu Ani',
+        'phone' => '081377778888',
+        'visit_date' => now()->addDays(4)->toDateString(),
+        'start_time' => '09:00',
+        'end_time' => '11:00',
+        'estimated_visitors' => 25,
+        'purpose' => 'Kunjungan literasi',
+    ]);
+
+    $submittedKabidLog = NotificationLog::where('event', NotificationLog::EVENT_SUBMITTED_KABID)
+        ->where('recipient_phone', '6281511112222')
+        ->first();
+    expect($submittedKabidLog)->not->toBeNull();
+    expect($submittedKabidLog->message)->toContain('Yth. Kabid Perpustakaan');
+
+    $visitService->updateStatus($visit, VisitSchedule::STATUS_APPROVED, $layanan);
+    expect(NotificationLog::where('event', NotificationLog::EVENT_APPROVED_KABID)->where('recipient_phone', '6281511112222')->exists())->toBeTrue();
+
+    $visitService->updateStatus($visit, VisitSchedule::STATUS_CANCELLED, $layanan);
+    expect(NotificationLog::where('event', NotificationLog::EVENT_CANCELLED_KABID)->where('recipient_phone', '6281511112222')->exists())->toBeTrue();
+});
+
+it('notifies all active staff roles matching each new submission type with formal Indonesian templates and pacing', function () {
+    Queue::fake();
+
+    $roleService = app(RoleService::class);
+    $roleService->ensureSystemPermissions();
+
+    $kasubbagRole = Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
+    $layananRole = Role::firstOrCreate(['name' => 'petugas_layanan', 'guard_name' => 'web']);
+    $kabidRole = Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
+    $customBookingRole = $roleService->createRole('Verifikator Cadangan', ['bookings.verify']);
+
+    $superadmin = User::factory()->create(['is_active' => true, 'phone' => '081100000001']);
+    $superadmin->assignRole('superadmin');
+
+    $kasubbag = User::factory()->create(['is_active' => true, 'phone' => '081100000002']);
+    $kasubbag->assignRole($kasubbagRole);
+
+    $customBookingVerifier = User::factory()->create(['is_active' => true, 'phone' => '081100000003']);
+    $customBookingVerifier->assignRole($customBookingRole);
+
+    $layanan = User::factory()->create(['is_active' => true, 'phone' => '081100000004']);
+    $layanan->assignRole($layananRole);
+
+    $kabid = User::factory()->create(['is_active' => true, 'phone' => '081100000005']);
+    $kabid->assignRole($kabidRole);
+
+    $lapangan = User::factory()->create(['is_active' => true, 'phone' => '081100000006']);
+    $lapangan->assignRole('petugas_lapangan');
+
+    $inactive = User::factory()->create(['is_active' => false, 'phone' => '081100000099']);
+    $inactive->assignRole($kasubbagRole);
+
+    $room = Room::factory()->create(['is_active' => true]);
+    $booking = app(RoomBookingService::class)->create([
+        'room_id' => $room->id,
+        'borrower_name' => 'Andi Saputra',
+        'organization' => 'Forum Literasi',
+        'phone' => '081200000010',
+        'event_title' => 'Diskusi Publik',
+        'booking_date' => now()->addDays(6)->toDateString(),
+        'start_time' => '09:00',
+        'end_time' => '11:30',
+    ]);
+
+    $bookingLogs = NotificationLog::where('notifiable_type', RoomBooking::class)
+        ->where('notifiable_id', $booking->id)
+        ->orderBy('id')
+        ->get();
+
+    // Expected: WA_ADMIN_PHONE, superadmin, borrower, kasubbag_umpeg, custom bookings.verify, petugas_lapangan (6)
+    expect($bookingLogs->pluck('recipient_phone')->all())->toEqualCanonicalizing([
+        '628999999999',
+        '6281100000001',
+        '6281200000010',
+        '6281100000002',
+        '6281100000003',
+        '6281100000006',
+    ]);
+    expect($bookingLogs->pluck('recipient_phone')->all())
+        ->not->toContain('6281100000004') // petugas_layanan
+        ->not->toContain('6281100000005') // kabid_perpustakaan
+        ->not->toContain('6281100000099'); // inactive
+
+    $verifierLog = $bookingLogs->firstWhere('recipient_phone', '6281100000002');
+    expect($verifierLog->event)->toBe(NotificationLog::EVENT_SUBMITTED_VERIFIER);
+    expect($verifierLog->message)->toContain('Yth. Kasubbag Umpeg')->toContain('terima kasih');
+
+    // Anti-suspend gap >= 12s between consecutive queued messages
+    for ($i = 1; $i < $bookingLogs->count(); $i++) {
+        $gap = $bookingLogs[$i]->scheduled_at->timestamp - $bookingLogs[$i - 1]->scheduled_at->timestamp;
+        expect($gap)->toBeGreaterThanOrEqual(12);
+    }
+
+    // Visit submission notifies: WA_ADMIN_PHONE, superadmin, PIC, petugas_layanan, kabid_perpustakaan, petugas_lapangan (6)
+    $visit = app(VisitScheduleService::class)->create([
+        'institution_name' => 'SMAN 1 Mungkid',
+        'pic_name' => 'Pak Hendra',
+        'phone' => '081200000020',
+        'visit_date' => now()->addDays(7)->toDateString(),
+        'start_time' => '08:30',
+        'end_time' => '10:30',
+        'estimated_visitors' => 40,
+        'purpose' => 'Studi literasi',
+    ]);
+
+    $visitLogs = NotificationLog::where('notifiable_type', VisitSchedule::class)
+        ->where('notifiable_id', $visit->id)
+        ->orderBy('id')
+        ->get();
+
+    expect($visitLogs->pluck('recipient_phone')->all())->toEqualCanonicalizing([
+        '628999999999',
+        '6281100000001',
+        '6281200000020',
+        '6281100000004',
+        '6281100000005',
+        '6281100000006',
+    ]);
+    expect($visitLogs->pluck('recipient_phone')->all())
+        ->not->toContain('6281100000002') // kasubbag_umpeg
+        ->not->toContain('6281100000003') // custom booking verifier
+        ->not->toContain('6281100000099'); // inactive
+
+    $visitVerifierLog = $visitLogs->firstWhere('recipient_phone', '6281100000004');
+    expect($visitVerifierLog->event)->toBe(NotificationLog::EVENT_SUBMITTED_VERIFIER);
+    expect($visitVerifierLog->message)->toContain('Yth. Petugas Layanan')->toContain('terima kasih');
 });
 
 it('dispatches H-1 reminders idempotently', function () {

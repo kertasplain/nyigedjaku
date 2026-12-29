@@ -11,20 +11,28 @@ class DashboardRedirectController extends Controller
     {
         $user = $request->user();
 
-        if ($user?->hasRole('superadmin')) {
+        if (! $user) {
+            return redirect()->route('public.dashboard');
+        }
+
+        if ($user->hasRole('superadmin')) {
             return redirect()->route('admin.dashboard');
         }
 
-        if ($user?->hasRole('kasubbag_umpeg')) {
+        if ($user->canVerifyBookings() || $user->hasPermissionSafely('bookings.view')) {
             return redirect()->route('admin.bookings.index');
         }
 
-        if ($user?->hasRole('kabid_perpustakaan')) {
+        if ($user->canVerifyVisits() || $user->hasRole('kabid_perpustakaan') || $user->hasPermissionSafely('visits.view')) {
             return redirect()->route('admin.visits.index');
         }
 
-        if ($user?->hasRole('petugas_lapangan')) {
+        if ($user->hasRole('petugas_lapangan') || $user->hasPermissionSafely('attendance.record')) {
             return redirect()->route('pencatatan.index');
+        }
+
+        if ($user->hasPermissionSafely('reports.view')) {
+            return redirect()->route('admin.reports.index');
         }
 
         return redirect()->route('public.dashboard');

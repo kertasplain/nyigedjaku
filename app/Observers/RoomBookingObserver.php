@@ -23,6 +23,7 @@ class RoomBookingObserver
     private function invalidate(RoomBooking $booking): void
     {
         $this->dashboardService->forgetStats();
+        $this->dashboardService->forgetMonitoring();
 
         if ($booking->booking_date) {
             $this->dashboardService->forgetBookingCalendar($booking->booking_date->format('Y-m'));

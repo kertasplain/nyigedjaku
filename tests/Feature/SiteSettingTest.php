@@ -20,6 +20,7 @@ beforeEach(function () {
 
     Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'petugas_layanan', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'petugas_lapangan', 'guard_name' => 'web']);
 });
@@ -28,7 +29,7 @@ it('restricts website settings access strictly to superadmin', function () {
     $this->get(route('admin.settings.edit'))->assertRedirect('/login');
     $this->put(route('admin.settings.update'), [])->assertRedirect('/login');
 
-    foreach (['kasubbag_umpeg', 'kabid_perpustakaan', 'petugas_lapangan'] as $role) {
+    foreach (['kasubbag_umpeg', 'petugas_layanan', 'kabid_perpustakaan', 'petugas_lapangan'] as $role) {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole($role);
 
@@ -112,9 +113,20 @@ it('allows superadmin to update all website details including logo and renders t
         ->assertSee('Sistem Reservasi Terpadu Baru')
         ->assertSee('Deskripsi banner baru untuk masyarakat.')
         ->assertSee('Kalender Reservasi Baru')
-        ->assertSee('Kata Pengunjung Kami')
-        ->assertSee('Tanya Jawab Layanan')
         ->assertSee('Catatan footer resmi terbaru.')
+        ->assertSee(route('branding.logo'));
+
+    // Dedicated testimonials & FAQ pages render updated headings & logo
+    $this->get(route('public.testimonials.page'))
+        ->assertOk()
+        ->assertSee('Kata Pengunjung Kami')
+        ->assertSee('Subjudul testimoni baru.')
+        ->assertSee(route('branding.logo'));
+
+    $this->get(route('public.faqs.page'))
+        ->assertOk()
+        ->assertSee('Tanya Jawab Layanan')
+        ->assertSee('Subjudul FAQ baru.')
         ->assertSee(route('branding.logo'));
 
     // Logout and verify login page reflects updated title, subtitle & logo

@@ -33,6 +33,10 @@ class NotificationLogController extends Controller
             'min_delay' => max(1, (int) config('services.whatsapp.min_delay_seconds', 8)),
             'max_delay' => max(1, (int) config('services.whatsapp.max_delay_seconds', 15)),
             'rate_limit' => max(1, (int) config('services.whatsapp.rate_limit_per_minute', 5)),
+            'admin_count' => count($whatsAppService->getAdminRecipients()),
+            'booking_verifier_count' => count($whatsAppService->getBookingVerifierRecipients()),
+            'visit_verifier_count' => count($whatsAppService->getVisitVerifierRecipients()),
+            'kabid_count' => count($whatsAppService->getKabidPerpustakaanRecipients()),
             'officer_count' => count($whatsAppService->getFieldOfficerRecipients()),
         ];
 

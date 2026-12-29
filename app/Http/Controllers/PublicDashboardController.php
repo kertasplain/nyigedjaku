@@ -15,8 +15,6 @@ class PublicDashboardController extends Controller
             'stats' => $this->dashboardService->getStats(),
             'upcomingVisits' => $this->dashboardService->getUpcomingVisits(),
             'rooms' => $this->dashboardService->getActiveRooms(),
-            'testimonials' => $this->dashboardService->getTestimonials(),
-            'faqs' => $this->dashboardService->getFaqs(),
         ]);
     }
 }

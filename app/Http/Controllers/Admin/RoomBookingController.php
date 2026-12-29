@@ -94,7 +94,7 @@ class RoomBookingController extends Controller
         return back()->with('success', "Status {$updated->booking_code} diperbarui menjadi {$updated->statusLabel()}.");
     }
 
-    public function downloadLetter(RoomBooking $booking): StreamedResponse
+    public function downloadLetter(Request $request, RoomBooking $booking): StreamedResponse
     {
         abort_unless(
             $booking->letter_path && Storage::disk('local')->exists($booking->letter_path),
@@ -104,6 +104,10 @@ class RoomBookingController extends Controller
 
         $extension = pathinfo($booking->letter_path, PATHINFO_EXTENSION);
         $filename = "surat-peminjaman-{$booking->booking_code}".($extension ? ".{$extension}" : '');
+
+        if ($request->boolean('download')) {
+            return Storage::disk('local')->download($booking->letter_path, $filename);
+        }
 
         return Storage::disk('local')->response($booking->letter_path, $filename);
     }

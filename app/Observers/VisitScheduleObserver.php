@@ -23,6 +23,7 @@ class VisitScheduleObserver
     private function invalidate(VisitSchedule $visit): void
     {
         $this->dashboardService->forgetStats();
+        $this->dashboardService->forgetMonitoring();
 
         if ($visit->visit_date) {
             $this->dashboardService->forgetVisitCalendar($visit->visit_date->format('Y-m'));

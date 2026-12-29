@@ -21,6 +21,8 @@ class PublicDashboardService
 
     public const KEY_FAQS = 'public:faqs';
 
+    public const KEY_MONITORING = 'public:monitoring';
+
     public static function visitCalendarKey(string $yearMonth): string
     {
         return "public:calendar:visits:{$yearMonth}";
@@ -420,5 +422,219 @@ class PublicDashboardService
     public function forgetFaqs(): void
     {
         Cache::forget(self::KEY_FAQS);
+    }
+
+    public function forgetMonitoring(): void
+    {
+        Cache::forget(self::KEY_MONITORING);
+    }
+
+    /**
+     * Public non-sensitive feed of active unexecuted room booking & visit submissions (pending/approved, date >= today).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getMonitoringFeed(int $limit = 30): array
+    {
+        $items = Cache::remember(self::KEY_MONITORING, now()->addMinutes(5), function () use ($limit): array {
+            return $this->queryMonitoring(null, null, null, $limit);
+        });
+
+        if (! is_array($items)) {
+            $this->forgetMonitoring();
+            $items = $this->queryMonitoring(null, null, null, $limit);
+            Cache::put(self::KEY_MONITORING, $items, now()->addMinutes(5));
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function searchMonitoring(?string $query = null, ?string $type = null, ?string $status = null, int $limit = 30): array
+    {
+        $q = trim((string) $query);
+        $type = in_array($type, ['booking', 'visit'], true) ? $type : null;
+        $allowedStatuses = [RoomBooking::STATUS_PENDING, RoomBooking::STATUS_APPROVED];
+        $status = in_array($status, $allowedStatuses, true) ? $status : null;
+
+        if ($q === '' && $type === null && $status === null) {
+            return $this->getMonitoringFeed($limit);
+        }
+
+        return $this->queryMonitoring($q !== '' ? $q : null, $type, $status, $limit);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function queryMonitoring(?string $query, ?string $type, ?string $status, int $limit): array
+    {
+        $items = [];
+        $like = $query !== null ? '%'.mb_strtolower($query).'%' : null;
+        $today = now()->toDateString();
+
+        if ($type === null || $type === 'booking') {
+            $bookings = RoomBooking::query()
+                ->with('room:id,name,code')
+                ->whereIn('status', [RoomBooking::STATUS_PENDING, RoomBooking::STATUS_APPROVED])
+                ->whereNull('checked_in_at')
+                ->whereNull('checked_out_at')
+                ->whereDate('booking_date', '>=', $today)
+                ->when($status !== null, fn ($q) => $q->where('status', $status))
+                ->when($like !== null, function ($q) use ($like): void {
+                    $q->where(function ($sub) use ($like): void {
+                        $sub->whereRaw('LOWER(booking_code) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(event_title) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(organization) LIKE ?', [$like]);
+                    });
+                })
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get([
+                    'id',
+                    'booking_code',
+                    'room_id',
+                    'organization',
+                    'event_title',
+                    'booking_date',
+                    'start_time',
+                    'end_time',
+                    'status',
+                    'checked_in_at',
+                    'checked_out_at',
+                    'created_at',
+                ]);
+
+            foreach ($bookings as $booking) {
+                $items[] = $this->formatBookingForMonitoring($booking);
+            }
+        }
+
+        if ($type === null || $type === 'visit') {
+            $visits = VisitSchedule::query()
+                ->whereIn('status', [VisitSchedule::STATUS_PENDING, VisitSchedule::STATUS_APPROVED])
+                ->whereNull('checked_in_at')
+                ->whereNull('checked_out_at')
+                ->whereDate('visit_date', '>=', $today)
+                ->when($status !== null, fn ($q) => $q->where('status', $status))
+                ->when($like !== null, function ($q) use ($like): void {
+                    $q->where(function ($sub) use ($like): void {
+                        $sub->whereRaw('LOWER(visit_code) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(institution_name) LIKE ?', [$like]);
+                    });
+                })
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get([
+                    'id',
+                    'visit_code',
+                    'institution_name',
+                    'visit_date',
+                    'start_time',
+                    'end_time',
+                    'estimated_visitors',
+                    'status',
+                    'checked_in_at',
+                    'checked_out_at',
+                    'created_at',
+                ]);
+
+            foreach ($visits as $visit) {
+                $items[] = $this->formatVisitForMonitoring($visit);
+            }
+        }
+
+        usort($items, fn (array $a, array $b) => $b['sort_timestamp'] <=> $a['sort_timestamp']);
+
+        return array_slice($items, 0, $limit);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatBookingForMonitoring(RoomBooking $booking): array
+    {
+        [$stage, $stageLabel, $step] = $this->resolveStage($booking->status, $booking->checked_in_at !== null, $booking->checked_out_at !== null, 'Kasubbag Umpeg');
+        $roomLabel = $booking->room?->name ?? 'Ruangan DISPUSPA';
+
+        return [
+            'id' => 'booking-'.$booking->id,
+            'type' => 'booking',
+            'type_label' => 'Peminjaman Gedung',
+            'code' => $booking->booking_code,
+            'title' => $booking->event_title,
+            'subtitle' => "{$booking->organization} • {$roomLabel}",
+            'schedule_date' => $booking->booking_date->toDateString(),
+            'schedule_date_label' => $booking->booking_date->translatedFormat('d M Y'),
+            'time_range' => substr((string) $booking->start_time, 0, 5).' - '.substr((string) $booking->end_time, 0, 5).' WIB',
+            'verifier_label' => 'Kasubbag Umpeg',
+            'status' => $booking->status,
+            'status_label' => $booking->statusLabel(),
+            'stage' => $stage,
+            'stage_label' => $stageLabel,
+            'step' => $step,
+            'submitted_at_label' => $booking->created_at?->translatedFormat('d M Y, H:i') ?? '-',
+            'sort_timestamp' => ($booking->created_at?->timestamp ?? 0) * 1000 + ($booking->id % 1000),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatVisitForMonitoring(VisitSchedule $visit): array
+    {
+        [$stage, $stageLabel, $step] = $this->resolveStage($visit->status, $visit->checked_in_at !== null, $visit->checked_out_at !== null, 'Petugas Layanan');
+
+        return [
+            'id' => 'visit-'.$visit->id,
+            'type' => 'visit',
+            'type_label' => 'Jadwal Kunjungan',
+            'code' => $visit->visit_code,
+            'title' => $visit->institution_name,
+            'subtitle' => "Estimasi {$visit->estimated_visitors} peserta",
+            'schedule_date' => $visit->visit_date->toDateString(),
+            'schedule_date_label' => $visit->visit_date->translatedFormat('d M Y'),
+            'time_range' => substr((string) $visit->start_time, 0, 5).' - '.substr((string) $visit->end_time, 0, 5).' WIB',
+            'verifier_label' => 'Petugas Layanan',
+            'status' => $visit->status,
+            'status_label' => $visit->statusLabel(),
+            'stage' => $stage,
+            'stage_label' => $stageLabel,
+            'step' => $step,
+            'submitted_at_label' => $visit->created_at?->translatedFormat('d M Y, H:i') ?? '-',
+            'sort_timestamp' => ($visit->created_at?->timestamp ?? 0) * 1000 + ($visit->id % 1000),
+        ];
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: int}
+     */
+    private function resolveStage(string $status, bool $checkedIn, bool $checkedOut, string $verifier): array
+    {
+        if ($status === RoomBooking::STATUS_REJECTED) {
+            return ['rejected', "Ditolak oleh {$verifier}", 2];
+        }
+
+        if ($status === RoomBooking::STATUS_CANCELLED) {
+            return ['cancelled', 'Dibatalkan', 2];
+        }
+
+        if ($status === RoomBooking::STATUS_APPROVED) {
+            if ($checkedOut) {
+                return ['completed', 'Selesai dilaksanakan', 3];
+            }
+
+            if ($checkedIn) {
+                return ['in_progress', 'Sedang berlangsung (Check-in)', 3];
+            }
+
+            return ['approved', "Disetujui {$verifier} — Siap dilaksanakan", 2];
+        }
+
+        return ['pending', "Menunggu verifikasi {$verifier}", 1];
     }
 }

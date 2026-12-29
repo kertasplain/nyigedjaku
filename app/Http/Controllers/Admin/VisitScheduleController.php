@@ -20,16 +20,19 @@ class VisitScheduleController extends Controller
 
     public function index(Request $request): View
     {
+        $isReceiverOnly = $request->user()?->isVisitReceiverOnly() ?? false;
+
         $visits = VisitSchedule::query()
             ->with('approver:id,name')
-            ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->query('status')))
+            ->when($isReceiverOnly, fn ($q) => $q->where('status', VisitSchedule::STATUS_APPROVED))
+            ->when(! $isReceiverOnly && $request->filled('status'), fn ($q) => $q->where('status', (string) $request->query('status')))
             ->when($request->filled('date'), fn ($q) => $q->whereDate('visit_date', (string) $request->query('date')))
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.visits.index', compact('visits'));
+        return view('admin.visits.index', compact('visits', 'isReceiverOnly'));
     }
 
     public function create(): View
@@ -82,8 +85,12 @@ class VisitScheduleController extends Controller
         return back()->with('success', "Status {$updated->visit_code} diperbarui menjadi {$updated->statusLabel()}.");
     }
 
-    public function downloadLetter(VisitSchedule $visit): StreamedResponse
+    public function downloadLetter(Request $request, VisitSchedule $visit): StreamedResponse
     {
+        if (($request->user()?->isVisitReceiverOnly() ?? false) && $visit->status !== VisitSchedule::STATUS_APPROVED) {
+            abort(403, 'Anda hanya dapat melihat surat kunjungan yang sudah disetujui.');
+        }
+
         abort_unless(
             $visit->letter_path && Storage::disk('local')->exists($visit->letter_path),
             404,
@@ -92,6 +99,10 @@ class VisitScheduleController extends Controller
 
         $extension = pathinfo($visit->letter_path, PATHINFO_EXTENSION);
         $filename = "surat-kunjungan-{$visit->visit_code}".($extension ? ".{$extension}" : '');
+
+        if ($request->boolean('download')) {
+            return Storage::disk('local')->download($visit->letter_path, $filename);
+        }
 
         return Storage::disk('local')->response($visit->letter_path, $filename);
     }

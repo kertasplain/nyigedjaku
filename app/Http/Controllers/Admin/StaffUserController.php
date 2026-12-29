@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStaffRequest;
 use App\Http\Requests\Admin\UpdateStaffRequest;
 use App\Models\User;
+use App\Services\RoleService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Hash;
@@ -14,25 +15,19 @@ use Spatie\Permission\Models\Role;
 
 class StaffUserController extends Controller
 {
-    /**
-     * @var array<string, string>
-     */
-    public const ROLE_OPTIONS = [
-        'petugas_lapangan' => 'Petugas Lapangan',
-        'kasubbag_umpeg' => 'Kasubbag Umpeg',
-        'kabid_perpustakaan' => 'Kabid Perpustakaan',
-    ];
+    public function __construct(private readonly RoleService $roleService) {}
 
     public function index(): View
     {
-        $users = User::role(array_keys(self::ROLE_OPTIONS))
+        $users = User::query()
+            ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'superadmin'))
             ->with('roles')
             ->orderBy('name')
             ->paginate(15);
 
         return view('admin.petugas.index', [
             'users' => $users,
-            'roleOptions' => self::ROLE_OPTIONS,
+            'roleOptions' => $this->roleService->assignableRoleOptions(),
         ]);
     }
 
@@ -40,7 +35,7 @@ class StaffUserController extends Controller
     {
         return view('admin.petugas.create', [
             'user' => new User(['is_active' => true]),
-            'roleOptions' => self::ROLE_OPTIONS,
+            'roleOptions' => $this->roleService->assignableRoleOptions(),
             'selectedRole' => 'petugas_lapangan',
         ]);
     }
@@ -69,18 +64,18 @@ class StaffUserController extends Controller
 
     public function edit(User $petugas): View
     {
-        abort_unless($petugas->hasAnyRole(array_keys(self::ROLE_OPTIONS)), 404);
+        abort_if($petugas->hasRole('superadmin'), 404);
 
         return view('admin.petugas.edit', [
             'user' => $petugas,
-            'roleOptions' => self::ROLE_OPTIONS,
+            'roleOptions' => $this->roleService->assignableRoleOptions(),
             'selectedRole' => $petugas->roles->first()?->name ?? 'petugas_lapangan',
         ]);
     }
 
     public function update(UpdateStaffRequest $request, User $petugas, WhatsAppService $whatsAppService): RedirectResponse
     {
-        abort_unless($petugas->hasAnyRole(array_keys(self::ROLE_OPTIONS)), 404);
+        abort_if($petugas->hasRole('superadmin'), 404);
 
         $validated = $request->validated();
         $phone = $whatsAppService->normalizePhone($validated['phone'] ?? null);
@@ -107,7 +102,7 @@ class StaffUserController extends Controller
 
     public function destroy(User $petugas): RedirectResponse
     {
-        abort_unless($petugas->hasAnyRole(array_keys(self::ROLE_OPTIONS)), 404);
+        abort_if($petugas->hasRole('superadmin'), 404);
 
         $petugas->delete();
 

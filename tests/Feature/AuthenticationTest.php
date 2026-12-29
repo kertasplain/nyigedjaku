@@ -11,6 +11,7 @@ beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'petugas_layanan', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'petugas_lapangan', 'guard_name' => 'web']);
 });
@@ -27,6 +28,7 @@ it('redirects each role to its designated home page after login', function () {
     $cases = [
         ['role' => 'superadmin', 'route' => 'admin.dashboard'],
         ['role' => 'kasubbag_umpeg', 'route' => 'admin.bookings.index'],
+        ['role' => 'petugas_layanan', 'route' => 'admin.visits.index'],
         ['role' => 'kabid_perpustakaan', 'route' => 'admin.visits.index'],
         ['role' => 'petugas_lapangan', 'route' => 'pencatatan.index'],
     ];

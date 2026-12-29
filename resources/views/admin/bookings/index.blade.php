@@ -1,7 +1,7 @@
 @extends('layouts.internal')
 
 @section('title', 'Peminjaman Gedung')
-@section('header', auth()->user()->hasRole('kasubbag_umpeg') ? 'Verifikasi Peminjaman Gedung' : 'Manajemen Peminjaman Gedung')
+@section('header', auth()->user()->canVerifyBookings() ? 'Verifikasi Peminjaman Gedung' : 'Manajemen Peminjaman Gedung')
 
 @section('content')
 <div class="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
@@ -56,9 +56,17 @@
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap">
                             @if ($booking->letter_path)
-                                <a href="{{ route('admin.bookings.letter', $booking) }}" target="_blank" class="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100">
+                                <button type="button"
+                                    @click="$dispatch('open-letter-preview', @js([
+                                        'url' => route('admin.bookings.letter', $booking),
+                                        'downloadUrl' => route('admin.bookings.letter', ['booking' => $booking, 'download' => 1]),
+                                        'title' => 'Surat Permohonan — '.$booking->booking_code,
+                                        'subtitle' => $booking->event_title.' • '.$booking->organization,
+                                        'isPdf' => strtolower((string) pathinfo((string) $booking->letter_path, PATHINFO_EXTENSION)) === 'pdf',
+                                    ]))"
+                                    class="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 transition">
                                     Lihat Surat
-                                </a>
+                                </button>
                             @else
                                 <span class="text-xs text-slate-400">-</span>
                             @endif
@@ -72,7 +80,7 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                            @role('kasubbag_umpeg')
+                            @if (auth()->user()->canVerifyBookings())
                                 @if ($booking->status === 'pending')
                                     <form method="POST" action="{{ route('admin.bookings.status', $booking) }}" class="inline">
                                         @csrf
@@ -98,7 +106,7 @@
                                 @if ($booking->status === 'pending')
                                     <span class="text-[11px] text-slate-400">Verifikasi: Kasubbag Umpeg</span>
                                 @endif
-                            @endrole
+                            @endif
 
                             @role('superadmin')
                                 <a href="{{ route('admin.bookings.edit', $booking) }}" class="text-xs font-semibold text-brand-700 hover:underline">Edit</a>

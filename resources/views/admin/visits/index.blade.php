@@ -1,18 +1,26 @@
 @extends('layouts.internal')
 
 @section('title', 'Jadwal Kunjungan')
-@section('header', auth()->user()->hasRole('kabid_perpustakaan') ? 'Verifikasi Jadwal Kunjungan' : 'Manajemen Jadwal Kunjungan')
+@section('header', auth()->user()->canVerifyVisits() ? 'Verifikasi Jadwal Kunjungan' : (auth()->user()->isVisitReceiverOnly() ? 'Daftar Kunjungan Diterima' : 'Manajemen Jadwal Kunjungan'))
 
 @section('content')
+@if (auth()->user()->isVisitReceiverOnly())
+    <div class="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+        Verifikasi pengajuan kunjungan dilakukan oleh <strong>Petugas Layanan</strong>. Halaman ini menampilkan daftar kunjungan yang sudah disetujui untuk diterima dan dipantau oleh Kabid Perpustakaan.
+    </div>
+@endif
+
 <div class="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
     <form method="GET" action="{{ route('admin.visits.index') }}" class="flex flex-wrap items-center gap-2">
-        <select name="status" class="rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
-            <option value="">Semua Status</option>
-            <option value="pending" @selected(request('status') === 'pending')>Menunggu</option>
-            <option value="approved" @selected(request('status') === 'approved')>Disetujui</option>
-            <option value="rejected" @selected(request('status') === 'rejected')>Ditolak</option>
-            <option value="cancelled" @selected(request('status') === 'cancelled')>Dibatalkan</option>
-        </select>
+        @unless (auth()->user()->isVisitReceiverOnly())
+            <select name="status" class="rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
+                <option value="">Semua Status</option>
+                <option value="pending" @selected(request('status') === 'pending')>Menunggu</option>
+                <option value="approved" @selected(request('status') === 'approved')>Disetujui</option>
+                <option value="rejected" @selected(request('status') === 'rejected')>Ditolak</option>
+                <option value="cancelled" @selected(request('status') === 'cancelled')>Dibatalkan</option>
+            </select>
+        @endunless
         <input type="date" name="date" value="{{ request('date') }}" class="rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">
         <button type="submit" class="rounded-lg bg-slate-800 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-900">Filter</button>
     </form>
@@ -55,9 +63,17 @@
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap">
                             @if ($visit->letter_path)
-                                <a href="{{ route('admin.visits.letter', $visit) }}" target="_blank" class="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100">
+                                <button type="button"
+                                    @click="$dispatch('open-letter-preview', @js([
+                                        'url' => route('admin.visits.letter', $visit),
+                                        'downloadUrl' => route('admin.visits.letter', ['visit' => $visit, 'download' => 1]),
+                                        'title' => 'Surat Permohonan — '.$visit->visit_code,
+                                        'subtitle' => $visit->institution_name,
+                                        'isPdf' => strtolower((string) pathinfo((string) $visit->letter_path, PATHINFO_EXTENSION)) === 'pdf',
+                                    ]))"
+                                    class="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 transition">
                                     Lihat Surat
-                                </a>
+                                </button>
                             @else
                                 <span class="text-xs text-slate-400">-</span>
                             @endif
@@ -71,7 +87,7 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                            @role('kabid_perpustakaan')
+                            @if (auth()->user()->canVerifyVisits())
                                 @if ($visit->status === 'pending')
                                     <form method="POST" action="{{ route('admin.visits.status', $visit) }}" class="inline">
                                         @csrf
@@ -93,11 +109,13 @@
                                         <button type="submit" class="rounded bg-slate-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-700">Batalkan</button>
                                     </form>
                                 @endif
+                            @elseif (auth()->user()->isVisitReceiverOnly())
+                                <span class="text-[11px] text-slate-400">Hanya Lihat</span>
                             @else
                                 @if ($visit->status === 'pending')
-                                    <span class="text-[11px] text-slate-400">Verifikasi: Kabid Perpustakaan</span>
+                                    <span class="text-[11px] text-slate-400">Verifikasi: Petugas Layanan</span>
                                 @endif
-                            @endrole
+                            @endif
 
                             @role('superadmin')
                                 <a href="{{ route('admin.visits.edit', $visit) }}" class="text-xs font-semibold text-brand-700 hover:underline">Edit</a>

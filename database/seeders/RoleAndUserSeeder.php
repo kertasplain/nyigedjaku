@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Services\RoleService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
@@ -12,12 +13,20 @@ class RoleAndUserSeeder extends Seeder
 {
     public function run(): void
     {
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $roleService = app(RoleService::class);
+        $roleService->ensureSystemPermissions();
 
         $superadminRole = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
         $kasubbagRole = Role::firstOrCreate(['name' => 'kasubbag_umpeg', 'guard_name' => 'web']);
+        $petugasLayananRole = Role::firstOrCreate(['name' => 'petugas_layanan', 'guard_name' => 'web']);
         $kabidRole = Role::firstOrCreate(['name' => 'kabid_perpustakaan', 'guard_name' => 'web']);
         $petugasRole = Role::firstOrCreate(['name' => 'petugas_lapangan', 'guard_name' => 'web']);
+
+        // Sync default permissions on each non-superadmin system role.
+        foreach (RoleService::DEFAULT_ROLE_PERMISSIONS as $roleName => $permissions) {
+            $role = Role::where('name', $roleName)->where('guard_name', 'web')->first();
+            $role?->syncPermissions($permissions);
+        }
 
         // Migrate any legacy 'satpam' role/users cleanly to 'petugas_lapangan'.
         $legacySatpamRole = Role::where('name', 'satpam')->where('guard_name', 'web')->first();
@@ -49,6 +58,17 @@ class RoleAndUserSeeder extends Seeder
             ]
         );
         $kasubbag->syncRoles([$kasubbagRole]);
+
+        $petugasLayanan = User::firstOrCreate(
+            ['email' => 'petugas.layanan@dispuspa.magelangkab.go.id'],
+            [
+                'name' => 'Petugas Layanan DISPUSPA',
+                'password' => Hash::make('password'),
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ]
+        );
+        $petugasLayanan->syncRoles([$petugasLayananRole]);
 
         $kabid = User::firstOrCreate(
             ['email' => 'kabid.perpustakaan@dispuspa.magelangkab.go.id'],
@@ -89,5 +109,7 @@ class RoleAndUserSeeder extends Seeder
             );
             $petugas->syncRoles([$petugasRole]);
         }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }
