@@ -5,7 +5,7 @@
 
 @section('content')
 <div class="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-    <form method="POST" action="{{ route('admin.rooms.store') }}" class="space-y-5">
+    <form method="POST" action="{{ route('admin.rooms.store') }}" enctype="multipart/form-data" class="space-y-5">
         @csrf
         @include('admin.rooms._form')
         <div class="flex justify-end gap-2">

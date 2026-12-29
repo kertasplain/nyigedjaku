@@ -26,8 +26,8 @@ class RoomBookingController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->query('status')))
             ->when($request->filled('room_id'), fn ($q) => $q->where('room_id', (int) $request->query('room_id')))
             ->when($request->filled('date'), fn ($q) => $q->whereDate('booking_date', (string) $request->query('date')))
-            ->orderByDesc('booking_date')
-            ->orderBy('start_time')
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
 

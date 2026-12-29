@@ -33,6 +33,9 @@ class WhatsAppService
 
     public function buildMessage(Model $notifiable, string $event): string
     {
+        $appName = (string) app(SiteSettingService::class)->get('app_name', 'DISPUSPA Kabupaten Magelang');
+        $institutionName = (string) app(SiteSettingService::class)->get('institution_full_name', 'DISPUSPA Kabupaten Magelang');
+
         if ($notifiable instanceof RoomBooking) {
             $notifiable->loadMissing('room');
             $roomName = $notifiable->room?->name ?? 'Ruangan DISPUSPA';
@@ -48,7 +51,7 @@ class WhatsAppService
                     ."Ruangan: {$roomName}\n"
                     ."Tanggal: {$date}\n"
                     ."Waktu: {$time}\n"
-                    .'Mohon segera ditinjau di Panel Admin DISPUSPA.',
+                    ."Mohon segera ditinjau di Panel Admin {$appName}.",
                 NotificationLog::EVENT_APPROVED => "*Peminjaman Gedung Disetujui*\n"
                     ."Halo {$notifiable->borrower_name}, pengajuan Anda telah *DISETUJUI*.\n"
                     ."Kode Booking: *{$notifiable->booking_code}*\n"
@@ -69,7 +72,7 @@ class WhatsAppService
                     ."Ruangan: {$roomName}\n"
                     ."Tanggal: {$date}\n"
                     ."Waktu: {$time}\n"
-                    .'Sampai jumpa di DISPUSPA Kabupaten Magelang.',
+                    ."Sampai jumpa di {$institutionName}.",
                 default => "Informasi Peminjaman Gedung {$notifiable->booking_code} - {$notifiable->event_title}.",
             };
         }
@@ -86,7 +89,7 @@ class WhatsAppService
                     ."Tanggal: {$date}\n"
                     ."Waktu: {$time}\n"
                     ."Estimasi Peserta: {$notifiable->estimated_visitors} orang\n"
-                    .'Mohon segera ditinjau di Panel Admin DISPUSPA.',
+                    ."Mohon segera ditinjau di Panel Admin {$appName}.",
                 NotificationLog::EVENT_APPROVED => "*Jadwal Kunjungan Disetujui*\n"
                     ."Halo {$notifiable->pic_name}, kunjungan *{$notifiable->institution_name}* telah *DISETUJUI*.\n"
                     ."Kode Kunjungan: *{$notifiable->visit_code}*\n"
@@ -104,12 +107,12 @@ class WhatsAppService
                     ."Tanggal: {$date}\n"
                     ."Waktu: {$time}\n"
                     ."Estimasi Peserta: {$notifiable->estimated_visitors} orang\n"
-                    .'Sampai jumpa di DISPUSPA Kabupaten Magelang.',
+                    ."Sampai jumpa di {$institutionName}.",
                 default => "Informasi Kunjungan {$notifiable->visit_code} - {$notifiable->institution_name}.",
             };
         }
 
-        return 'Notifikasi sistem DISPUSPA Kabupaten Magelang.';
+        return "Notifikasi sistem {$institutionName}.";
     }
 
     public function dispatchNotification(Model $notifiable, string $event, ?string $recipientPhone = null): NotificationLog
@@ -129,7 +132,14 @@ class WhatsAppService
             'status' => NotificationLog::STATUS_PENDING,
         ]);
 
-        SendWhatsAppNotificationJob::dispatch($log->id);
+        try {
+            SendWhatsAppNotificationJob::dispatch($log->id);
+        } catch (Throwable $exception) {
+            $log->update([
+                'status' => NotificationLog::STATUS_FAILED,
+                'response_body' => 'Gagal masuk antrian: '.mb_substr($exception->getMessage(), 0, 1900),
+            ]);
+        }
 
         return $log;
     }

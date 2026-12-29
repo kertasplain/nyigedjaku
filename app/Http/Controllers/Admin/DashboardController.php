@@ -24,8 +24,8 @@ class DashboardController extends Controller
                 'active_rooms' => Room::query()->active()->count(),
                 'failed_notifications' => NotificationLog::query()->where('status', NotificationLog::STATUS_FAILED)->count(),
             ],
-            'recentBookings' => RoomBooking::query()->with('room:id,name,code')->latest()->limit(5)->get(),
-            'recentVisits' => VisitSchedule::query()->latest()->limit(5)->get(),
+            'recentBookings' => RoomBooking::query()->with('room:id,name,code')->latest('id')->limit(5)->get(),
+            'recentVisits' => VisitSchedule::query()->latest('id')->limit(5)->get(),
         ]);
     }
 }

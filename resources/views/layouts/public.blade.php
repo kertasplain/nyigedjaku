@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'DISPUSPA Kabupaten Magelang — Peminjaman Gedung & Kunjungan')</title>
+    <title>@yield('title', $siteSettings['app_name'].' — '.$siteSettings['app_tagline'])</title>
+    <link rel="icon" href="{{ $siteSettings['favicon_url'] }}">
+    <link rel="shortcut icon" href="{{ $siteSettings['favicon_url'] }}">
+    <link rel="apple-touch-icon" href="{{ $siteSettings['favicon_url'] }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
@@ -16,14 +19,18 @@
     <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
             <a href="{{ route('public.dashboard') }}" class="flex items-center gap-3">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 text-white shadow-sm">
-                    <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
-                    </svg>
-                </div>
+                @if (! empty($siteSettings['logo_url']))
+                    <img src="{{ $siteSettings['logo_url'] }}" alt="Logo {{ $siteSettings['app_name'] }}" class="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1 shadow-sm">
+                @else
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white shadow-sm">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+                        </svg>
+                    </div>
+                @endif
                 <div>
-                    <p class="text-sm font-bold leading-tight text-slate-900">DISPUSPA Kab. Magelang</p>
-                    <p class="text-xs text-slate-500">Peminjaman Gedung &amp; Jadwal Kunjungan</p>
+                    <p class="text-sm font-bold leading-tight text-slate-900">{{ $siteSettings['app_name'] }}</p>
+                    <p class="text-xs text-slate-500">{{ $siteSettings['app_tagline'] }}</p>
                 </div>
             </a>
 
@@ -47,45 +54,32 @@
         </div>
     </header>
 
-    @if (session('success'))
-        <div class="mx-auto mt-4 w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-start justify-between gap-4" x-data="{ open: true }" x-show="open">
-                <div class="flex items-start gap-2.5">
-                    <svg class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                    <span>{{ session('success') }}</span>
-                </div>
-                <button type="button" @click="open = false" class="text-emerald-600 hover:text-emerald-800">&times;</button>
-            </div>
-        </div>
-    @endif
-
-    @if ($errors->any())
-        <div class="mx-auto mt-4 w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                <p class="font-semibold mb-1">Mohon periksa kembali isian formulir Anda:</p>
-                <ul class="list-disc pl-5 space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        </div>
-    @endif
-
     <main class="flex-1">
         @yield('content')
     </main>
 
     <footer class="mt-16 border-t border-slate-200 bg-white">
         <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <p class="text-sm font-bold text-slate-900">Dinas Perpustakaan dan Kearsipan Kabupaten Magelang</p>
-                    <p class="text-xs text-slate-500 mt-1">Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kabupaten Magelang, Jawa Tengah</p>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div class="space-y-1">
+                    <p class="text-sm font-bold text-slate-900">{{ $siteSettings['institution_full_name'] }}</p>
+                    <p class="text-xs text-slate-500">{{ $siteSettings['address'] }}</p>
+                    @if (! empty($siteSettings['operating_hours']))
+                        <p class="text-xs text-slate-500">{{ $siteSettings['operating_hours'] }}</p>
+                    @endif
+                    <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-slate-500">
+                        @if (! empty($siteSettings['contact_phone']))
+                            <span>Telp/WA: {{ $siteSettings['contact_phone'] }}</span>
+                        @endif
+                        @if (! empty($siteSettings['contact_email']))
+                            <span>Email: {{ $siteSettings['contact_email'] }}</span>
+                        @endif
+                        @if (! empty($siteSettings['app_url']))
+                            <a href="{{ $siteSettings['app_url'] }}" class="text-brand-700 hover:underline">{{ $siteSettings['app_url'] }}</a>
+                        @endif
+                    </div>
                 </div>
-                <p class="text-xs text-slate-400">&copy; {{ date('Y') }} DISPUSPA Kabupaten Magelang. Layanan publik transparan &amp; terpadu.</p>
+                <p class="text-xs text-slate-400">&copy; {{ date('Y') }} {{ $siteSettings['app_name'] }}. {{ $siteSettings['footer_note'] }}</p>
             </div>
         </div>
     </footer>

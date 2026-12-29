@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>Login Petugas — DISPUSPA Kabupaten Magelang</title>
+    <title>Login Petugas — {{ $siteSettings['app_name'] }}</title>
+    <link rel="icon" href="{{ $siteSettings['favicon_url'] }}">
+    <link rel="shortcut icon" href="{{ $siteSettings['favicon_url'] }}">
+    <link rel="apple-touch-icon" href="{{ $siteSettings['favicon_url'] }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
@@ -15,13 +18,21 @@
 <body class="min-h-screen bg-gradient-to-br from-brand-950 via-brand-900 to-slate-900 font-sans antialiased flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
         <div class="mb-6 text-center">
-            <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white shadow">
-                <svg class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
-                </svg>
-            </div>
-            <h1 class="text-xl font-bold text-slate-900">Panel Internal DISPUSPA</h1>
-            <p class="mt-1 text-sm text-slate-500">Kabupaten Magelang — Khusus Petugas &amp; Verifikator Internal</p>
+            @if (! empty($siteSettings['logo_url']))
+                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow">
+                    <img src="{{ $siteSettings['logo_url'] }}" alt="Logo {{ $siteSettings['app_name'] }}" class="h-full w-full object-contain p-1">
+                </div>
+            @else
+                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white shadow">
+                    <svg class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+                    </svg>
+                </div>
+            @endif
+            <h1 class="text-xl font-bold text-slate-900">{{ $siteSettings['login_title'] }}</h1>
+            @if (! empty($siteSettings['login_subtitle']))
+                <p class="mt-1 text-sm text-slate-500">{{ $siteSettings['login_subtitle'] }}</p>
+            @endif
         </div>
 
         @if ($errors->any())

@@ -6,11 +6,13 @@ use App\Models\Faq;
 use App\Models\Room;
 use App\Models\RoomBooking;
 use App\Models\Testimonial;
+use App\Models\User;
 use App\Models\VisitSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -173,4 +175,113 @@ it('allows public submission with required letter upload stored privately and re
     Storage::disk('local')->assertExists($visit->letter_path);
 
     Queue::assertPushed(SendWhatsAppNotificationJob::class, 2);
+});
+
+it('normalizes HH:MM:SS time inputs and surfaces new pending submissions at the top of admin dashboards', function () {
+    Queue::fake();
+    Storage::fake('local');
+
+    $admin = User::factory()->create(['is_active' => true]);
+    Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    $admin->assignRole('superadmin');
+
+    $room = Room::factory()->create(['is_active' => true]);
+    // Pre-existing approved future records
+    RoomBooking::factory()->approved()->create([
+        'room_id' => $room->id,
+        'event_title' => 'Approved Booking Lama',
+        'booking_date' => now()->addDays(20)->toDateString(),
+    ]);
+    VisitSchedule::factory()->approved()->create([
+        'institution_name' => 'Approved Visit Lama',
+        'visit_date' => now()->addDays(20)->toDateString(),
+    ]);
+
+    $date = now()->addDays(3)->toDateString();
+
+    $this->post(route('public.bookings.store'), [
+        'form_type' => 'booking',
+        'room_id' => $room->id,
+        'borrower_name' => 'Siti Aminah',
+        'organization' => 'Komunitas Literasi Magelang',
+        'phone' => '0812-3456-7890',
+        'event_title' => 'Peminjaman Baru Pending',
+        'booking_date' => $date,
+        'start_time' => '09:00:00',
+        'end_time' => '11:00:00',
+        'letter' => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
+    ])->assertRedirect(route('public.dashboard', ['tab' => 'bookings']));
+
+    $this->post(route('public.visits.store'), [
+        'form_type' => 'visit',
+        'institution_name' => 'SDN Baru Pending',
+        'pic_name' => 'Pak Budi',
+        'phone' => '0856-9876-5432',
+        'visit_date' => $date,
+        'start_time' => '08:30:00',
+        'end_time' => '10:30:00',
+        'estimated_visitors' => 35,
+        'purpose' => 'Belajar di perpustakaan',
+        'letter' => UploadedFile::fake()->image('surat-visit.png'),
+    ])->assertRedirect(route('public.dashboard', ['tab' => 'visits']));
+
+    $this->actingAs($admin);
+
+    $this->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('Peminjaman Baru Pending')
+        ->assertSee('SDN Baru Pending');
+
+    $bookingsPage = $this->get(route('admin.bookings.index'))->assertOk()->getContent();
+    expect(strpos($bookingsPage, 'Peminjaman Baru Pending'))->toBeLessThan(strpos($bookingsPage, 'Approved Booking Lama'));
+
+    $visitsPage = $this->get(route('admin.visits.index'))->assertOk()->getContent();
+    expect(strpos($visitsPage, 'SDN Baru Pending'))->toBeLessThan(strpos($visitsPage, 'Approved Visit Lama'));
+});
+
+it('preserves form_type on validation failure so the modal reopens with Indonesian error messages', function () {
+    $room = Room::factory()->create(['is_active' => true]);
+
+    $this->from(route('public.dashboard'))
+        ->post(route('public.bookings.store'), [
+            'form_type' => 'booking',
+            'room_id' => $room->id,
+            'borrower_name' => 'Tester',
+            'organization' => 'Org',
+            'phone' => '123',
+            'event_title' => 'Acara Uji',
+            'booking_date' => now()->addDay()->toDateString(),
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+        ])
+        ->assertRedirect(route('public.dashboard'))
+        ->assertSessionHasErrors(['phone', 'letter']);
+
+    expect(session()->getOldInput('form_type'))->toBe('booking');
+});
+
+it('shows Indonesian message instead of validation.uploaded for oversized letter uploads', function () {
+    $room = Room::factory()->create(['is_active' => true]);
+
+    expect(__('validation.uploaded', ['attribute' => 'surat permohonan']))
+        ->not->toBe('validation.uploaded')
+        ->toContain('gagal diunggah');
+
+    $this->from(route('public.dashboard'))
+        ->post(route('public.bookings.store'), [
+            'form_type' => 'booking',
+            'room_id' => $room->id,
+            'borrower_name' => 'Tester',
+            'organization' => 'Org',
+            'phone' => '081234567890',
+            'event_title' => 'Acara Besar',
+            'booking_date' => now()->addDay()->toDateString(),
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+            'letter' => UploadedFile::fake()->create('besar.pdf', 4096, 'application/pdf'),
+        ])
+        ->assertRedirect(route('public.dashboard'))
+        ->assertSessionHasErrors([
+            'letter' => 'Ukuran file surat permohonan maksimal 3 MB.',
+        ]);
 });

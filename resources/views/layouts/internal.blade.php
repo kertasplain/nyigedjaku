@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Panel Internal') — DISPUSPA Kabupaten Magelang</title>
+    <title>@yield('title', 'Panel Internal') — {{ $siteSettings['app_name'] }}</title>
+    <link rel="icon" href="{{ $siteSettings['favicon_url'] }}">
+    <link rel="shortcut icon" href="{{ $siteSettings['favicon_url'] }}">
+    <link rel="apple-touch-icon" href="{{ $siteSettings['favicon_url'] }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
@@ -20,9 +23,15 @@
         <!-- Sidebar -->
         <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-brand-950 text-slate-200 transition-transform duration-200 lg:static lg:translate-x-0">
             <div class="flex h-16 items-center gap-3 border-b border-white/10 px-5">
-                <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white font-bold">D</div>
+                @if (! empty($siteSettings['logo_url']))
+                    <img src="{{ $siteSettings['logo_url'] }}" alt="Logo {{ $siteSettings['app_name'] }}" class="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5">
+                @else
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white font-bold">
+                        {{ mb_strtoupper(mb_substr((string) $siteSettings['app_name'], 0, 1)) }}
+                    </div>
+                @endif
                 <div class="min-w-0">
-                    <p class="truncate text-sm font-bold text-white">DISPUSPA Magelang</p>
+                    <p class="truncate text-sm font-bold text-white">{{ $siteSettings['app_name'] }}</p>
                     <p class="truncate text-[11px] text-brand-200">
                         {{ auth()->user()->roleLabel() }}
                     </p>
@@ -65,6 +74,9 @@
                     </a>
                     <a href="{{ route('admin.reports.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.reports.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
                         <span>Laporan &amp; Rekap</span>
+                    </a>
+                    <a href="{{ route('admin.settings.edit') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.settings.*') ? 'bg-brand-700 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white' }}">
+                        <span>Pengaturan Website</span>
                     </a>
                 @endrole
 

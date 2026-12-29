@@ -7,9 +7,11 @@ use App\Http\Controllers\Admin\NotificationLogController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoomBookingController;
 use App\Http\Controllers\Admin\RoomController;
+use App\Http\Controllers\Admin\SiteSettingController;
 use App\Http\Controllers\Admin\StaffUserController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\VisitScheduleController;
+use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\DashboardRedirectController;
 use App\Http\Controllers\Pencatatan\AttendanceController;
 use App\Http\Controllers\PublicCalendarController;
@@ -23,6 +25,9 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 Route::get('/', [PublicDashboardController::class, 'index'])->name('public.dashboard');
+Route::get('/branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
+Route::get('/favicon.ico', [BrandingController::class, 'favicon'])->name('branding.favicon');
+Route::get('/ruangan/{room}/gambar', [BrandingController::class, 'roomImage'])->name('public.rooms.image');
 Route::get('/kalender/kunjungan', [PublicCalendarController::class, 'visits'])->name('public.calendar.visits');
 Route::get('/kalender/peminjaman', [PublicCalendarController::class, 'bookings'])->name('public.calendar.bookings');
 Route::post('/pengajuan/peminjaman', [PublicSubmissionController::class, 'storeBooking'])->name('public.bookings.store');
@@ -82,6 +87,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('notifications/{notification}/retry', [NotificationLogController::class, 'retry'])->name('notifications.retry');
 
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+
+        Route::get('settings', [SiteSettingController::class, 'edit'])->name('settings.edit');
+        Route::put('settings', [SiteSettingController::class, 'update'])->name('settings.update');
     });
 });
 

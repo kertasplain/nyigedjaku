@@ -6,9 +6,11 @@ use App\Models\BlackoutDate;
 use App\Models\Faq;
 use App\Models\Room;
 use App\Models\RoomBooking;
+use App\Models\SiteSetting;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Models\VisitSchedule;
+use App\Services\SiteSettingService;
 use Illuminate\Database\Seeder;
 
 class SampleDataSeeder extends Seeder
@@ -295,6 +297,12 @@ class SampleDataSeeder extends Seeder
                     'updated_at' => now(),
                 ],
             ]);
+        }
+
+        if (SiteSetting::count() === 0) {
+            foreach (SiteSettingService::defaults() as $key => $value) {
+                SiteSetting::firstOrCreate(['key' => $key], ['value' => $value]);
+            }
         }
     }
 }

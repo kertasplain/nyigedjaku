@@ -43,7 +43,7 @@
         <textarea name="purpose" rows="3" required class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600">{{ old('purpose', $visit->purpose) }}</textarea>
     </div>
     <div class="sm:col-span-2">
-        <label class="block text-xs font-semibold text-slate-700">Surat Permohonan (PDF/JPG/PNG, maks. 2 MB)</label>
+        <label class="block text-xs font-semibold text-slate-700">Surat Permohonan (PDF/JPG/PNG, maks. 3 MB)</label>
         <input type="file" name="letter" accept=".pdf,.jpg,.jpeg,.png"
             class="mt-1 block w-full rounded-lg border border-slate-300 bg-white text-xs text-slate-600 file:mr-3 file:rounded-l-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100">
         @if ($visit->exists && $visit->letter_path)

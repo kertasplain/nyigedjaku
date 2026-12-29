@@ -14,6 +14,7 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
                 <tr>
+                    <th class="px-4 py-3">Gambar</th>
                     <th class="px-4 py-3">Kode</th>
                     <th class="px-4 py-3">Nama Ruangan</th>
                     <th class="px-4 py-3">Kapasitas</th>
@@ -25,6 +26,15 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse ($rooms as $room)
                     <tr>
+                        <td class="px-4 py-2.5">
+                            @if ($room->imageUrl())
+                                <img src="{{ $room->imageUrl() }}" alt="{{ $room->name }}" class="h-12 w-16 rounded-lg object-cover border border-slate-200">
+                            @else
+                                <div class="flex h-12 w-16 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[10px] font-medium text-slate-400">
+                                    No Img
+                                </div>
+                            @endif
+                        </td>
                         <td class="px-4 py-3 font-semibold text-brand-700">{{ $room->code }}</td>
                         <td class="px-4 py-3 font-medium text-slate-900">{{ $room->name }}</td>
                         <td class="px-4 py-3 text-slate-600">{{ $room->capacity }} org</td>
@@ -44,7 +54,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">Belum ada data ruangan.</td></tr>
+                    <tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">Belum ada data ruangan.</td></tr>
                 @endforelse
             </tbody>
         </table>

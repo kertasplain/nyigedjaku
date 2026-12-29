@@ -24,8 +24,8 @@ class VisitScheduleController extends Controller
             ->with('approver:id,name')
             ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->query('status')))
             ->when($request->filled('date'), fn ($q) => $q->whereDate('visit_date', (string) $request->query('date')))
-            ->orderByDesc('visit_date')
-            ->orderBy('start_time')
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
 

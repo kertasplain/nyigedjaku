@@ -141,7 +141,7 @@ class PublicDashboardService
         return Room::query()
             ->active()
             ->orderBy('name')
-            ->get(['id', 'name', 'code', 'capacity', 'location', 'facilities', 'description']);
+            ->get(['id', 'name', 'code', 'capacity', 'location', 'facilities', 'description', 'image_path', 'updated_at']);
     }
 
     /**

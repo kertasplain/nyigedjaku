@@ -21,6 +21,7 @@ class UpdateRoomRequest extends FormRequest
 
         $this->merge([
             'is_active' => $this->boolean('is_active'),
+            'remove_image' => $this->boolean('remove_image'),
         ]);
     }
 
@@ -39,7 +40,21 @@ class UpdateRoomRequest extends FormRequest
             'facilities' => ['nullable', 'array'],
             'facilities.*' => ['string', 'max:100'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'image' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:3072'],
+            'remove_image' => ['boolean'],
             'is_active' => ['boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'image.uploaded' => 'Gambar ruangan gagal diunggah. Pastikan ukuran file tidak melebihi 3 MB lalu coba lagi.',
+            'image.mimes' => 'Gambar ruangan harus berformat PNG, JPG, JPEG, atau WEBP.',
+            'image.max' => 'Ukuran file gambar ruangan maksimal 3 MB.',
         ];
     }
 }

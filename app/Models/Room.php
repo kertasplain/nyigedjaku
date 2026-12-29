@@ -20,6 +20,7 @@ class Room extends Model
         'location',
         'facilities',
         'description',
+        'image_path',
         'is_active',
     ];
 
@@ -40,5 +41,17 @@ class Room extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    public function imageUrl(): ?string
+    {
+        if (! $this->image_path) {
+            return null;
+        }
+
+        return route('public.rooms.image', [
+            'room' => $this->id,
+            'v' => $this->updated_at?->timestamp ?? 1,
+        ]);
     }
 }

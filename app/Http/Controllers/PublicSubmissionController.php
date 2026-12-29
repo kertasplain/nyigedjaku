@@ -25,6 +25,7 @@ class PublicSubmissionController extends Controller
 
         return redirect()
             ->route('public.dashboard', ['tab' => 'bookings'])
+            ->with('submitted_form', 'booking')
             ->with('success', "Pengajuan peminjaman gedung berhasil dikirim dengan kode {$booking->booking_code}. Silakan tunggu verifikasi Kasubbag Umpeg melalui WhatsApp.");
     }
 
@@ -38,6 +39,7 @@ class PublicSubmissionController extends Controller
 
         return redirect()
             ->route('public.dashboard', ['tab' => 'visits'])
+            ->with('submitted_form', 'visit')
             ->with('success', "Pengajuan kunjungan berhasil dikirim dengan kode {$visit->visit_code}. Silakan tunggu verifikasi Kabid Perpustakaan melalui WhatsApp.");
     }
 }
